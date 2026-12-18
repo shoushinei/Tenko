@@ -1,0 +1,16 @@
+node_modules/
+# test browser (hundreds of MB) and test output
+tests/browsers/
+tests/out/
+# release ZIPs go to GitHub Releases, not the repository
+dist/
+*.zip
+# real rosters, meeting records and exports must never be committed
+*.csv
+*.xlsx
+*.tsv
+*.tenko.json
+*.meetroll.json
+.env
+.DS_Store
+Thumbs.db

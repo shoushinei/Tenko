@@ -1,0 +1,64 @@
+const {chromium}=require('playwright-core'),path=require('path'),assert=require('node:assert/strict'),fs=require('fs');
+const {dir,exe,out}=require('./env.cjs');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const fake='https://meet.google.com/abc-defg-hij';
+const scene='<!doctype html><html lang="ja"><title>Meet - 週次研修</title><body><button id="start">今すぐ参加</button><div id="call" hidden><button aria-label="通話から退出">退出</button><button aria-label="全員を表示" id="panel">3</button><div id="list" hidden role="list" aria-label="通話中"><div data-participant-id="a" role="listitem"><span class="zWGUib">山田　太郎（やまだ たろう）</span></div><div data-participant-id="b" role="listitem"><span class="zWGUib">佐藤 花子</span></div><div data-participant-id="c" role="listitem"><span class="zWGUib">髙橋一郎</span></div></div><div data-participant-id="a" data-is-speaking="true"><span class="dwSJ2e">山田　太郎（やまだ たろう）</span></div></div><script>document.querySelector("#start").onclick=()=>{document.querySelector("#call").hidden=false;document.querySelector("#start").hidden=true};document.querySelector("#panel").onclick=()=>document.querySelector("#list").hidden=false;document.querySelector("[aria-label=通話から退出]").onclick=()=>document.body.innerHTML="<h1>会議から退出しました</h1><button>再参加</button>"</script></body></html>';
+(async()=>{
+const c=await chromium.launchPersistentContext('',{executablePath:exe,headless:true,viewport:{width:1340,height:840},locale:'ja-JP',args:['--disable-extensions-except='+dir,'--load-extension='+dir,'--disable-background-networking','--no-first-run']});
+try{
+  c.setDefaultTimeout(8000);const errs=[];
+  c.on('page',p=>p.on('pageerror',e=>{console.log('ERR',e);errs.push(e.message)}));
+  c.on('console',m=>{if(m.type()==='error')console.log('console',m.text())});
+  await c.route(/^https?:/,r=>r.request().url()===fake?r.fulfill({body:scene,contentType:'text/html; charset=utf-8'}):r.abort());
+  const sw=c.serviceWorkers()[0]||await c.waitForEvent('serviceworker');
+  const url=sw.url().replace('worker.js','index.html');
+  console.log('loaded',url);
+  const get=()=>sw.evaluate(async()=>Object.entries(await chrome.storage.local.get(null)).filter(([k])=>k.startsWith('meet:')).map(([,s])=>s));
+  const p=await c.newPage();await p.goto(fake);await sleep(1200);
+  assert.equal((await get()).length,0);console.log('PASS waiting room');
+  await p.click('#start');await p.waitForSelector('#list');await sleep(1800);
+  const state=(await get())[0];console.log('Initial',state);assert.equal(state.people.length,3);assert(state.full);
+  await p.evaluate(()=>{document.querySelector('[data-participant-id=b]').hidden=true;document.querySelector('#panel').textContent='2'});
+  await sleep(10100);const left=(await get())[0].people.find(p=>p.name==='佐藤 花子');
+  assert(left.spans[0].closed);
+  await p.evaluate(()=>{document.querySelector('[data-participant-id=b]').hidden=false;document.querySelector('#panel').textContent='3'});
+  await sleep(1550);
+  assert.equal((await get())[0].people.find(p=>p.name==='佐藤 花子').spans.length,2);
+  console.log('PASS rejoin');
+  const dash=await c.newPage();await dash.goto(url);await dash.click('#save');
+  await dash.waitForSelector('.history:nth-child(2)');await dash.close();
+  await p.addStyleTag({content:'body{padding-top:100px}'});
+  await p.click('[aria-label=通話から退出]');
+  const report=c.waitForEvent('page');
+  const a=await report;await a.waitForSelector('#table tbody tr:nth-child(3)');
+  assert(a.url().includes(state.id));console.log('PASS auto summary',await a.locator('#table').innerText());
+  await a.screenshot({path:path.join(out,'record.png')});
+  await a.click('#manage');await a.fill('#groupName','12月 研修メンバー');
+  await a.fill('#rosterText','氏名\tふりがな\t別名\tID\t所属\n山田太郎\tやまだたろう\t\t001\t東京\n佐藤花子\t\t\t002\t神戸\n高橋一郎\t\t\t003\t横浜\n伊藤結衣\t\t\t004\t東京');
+  await a.click('#rosterForm button[type=submit]');
+  await a.waitForSelector('#filters button');
+  const result=await a.locator('#table').innerText();console.log(result);
+  assert(result.includes('要確認'));assert(result.includes('欠席候補'));assert.equal((result.match(/出席/g)||[]).length,2);
+  await a.setViewportSize({width:1360,height:1080});
+  await a.waitForSelector('#toast',{state:'hidden'});
+  await a.screenshot({path:path.join(out,'compare.png')});
+  await a.locator('#table tr').filter({hasText:'高橋一郎'}).getByRole('button').click();
+  await a.selectOption('#pick',{index:2});await a.check('#remember');await a.click('#matchForm button[type=submit]');
+  await a.locator('#table tr').filter({hasText:'伊藤結衣'}).getByRole('button').click();
+  await a.selectOption('#pick','absent');await a.click('#matchForm button[type=submit]');
+  await a.waitForSelector('#copy:enabled');await a.click('#copy');
+  console.log('PASS manual',await a.locator('#table').innerText());
+  for(const id of ['csv','excel']){
+    const d=a.waitForEvent('download');await a.click('#'+id);const file=await d;await file.saveAs(path.join(out,file.suggestedFilename()));
+  }
+  const data=await a.evaluate(async()=>await loadFile(new File([book([['氏名','別名'],['山田　翼','つばさ']])],'test.xlsx')));
+  assert.equal(data[1][1],'つばさ');await a.pdf({path:path.join(out,'report.pdf')});console.log('PASS outputs');
+  await p.goto(fake);await p.click('#start');await p.waitForSelector('#list');await sleep(1550);
+  const next=c.waitForEvent('page');await p.close();const b=await next;
+  await b.waitForSelector('#table tr');assert.notEqual(b.url(),a.url());
+  await b.click('#cmp');console.log('PASS tab closed + alias',await b.locator('#table').innerText());
+  assert((await b.locator('#table').innerText()).includes('登録済みの別名'));
+  assert.equal((await get()).length,3);
+  assert.deepEqual(errs,[]);
+}finally{await c.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

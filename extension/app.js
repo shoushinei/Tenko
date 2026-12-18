@@ -1,0 +1,410 @@
+'use strict';
+const $=id=>document.getElementById(id),db=chrome.storage.local;
+let cache={},chosen='',mode='att',filter='全員',s,raw,mergeInfo,g,match,exportRows=[],editing,toastTimer;
+const text=(id,v)=>$(id).textContent=v;
+const click=(id,fn)=>$(id).onclick=fn;
+function el(tag,v,cls){
+  const e=document.createElement(tag);e.textContent=v??'';if(cls)e.className=cls;return e;
+}
+const button=(v,fn,cls)=>{const b=el('button',v,cls);b.onclick=fn;return b};
+const day=t=>new Date(t).toLocaleDateString('ja-JP',{year:'numeric',month:'2-digit',day:'2-digit'});
+const time=t=>new Date(t).toTimeString().slice(0,8);
+function dur(ms){
+  if(ms==null)return '—';
+  const n=Math.floor(ms/1000);
+  return [Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(n=>String(n).padStart(2,'0')).join(':');
+}
+const period=p=>p.spans.map(z=>time(z.start)+' – '+(z.closed?time(z.end):p.visible?'参加中':time(z.end)+'?')).join(' / ');
+const lengthMs=p=>p.spans.reduce((n,z)=>n+z.end-z.start,0);
+const records=()=>Object.entries(cache).filter(([k])=>k.startsWith('meet:')).map(([,m])=>m).sort((a,b)=>(b.end||b.last)-(a.end||a.last));
+const groups=()=>Object.values(cache.groups||{});
+const settingKey=()=> 'settings:'+chosen;
+const settings=()=>cache[settingKey()]||{};
+const choiceKey=()=>'choices';
+const decisions=()=>settings()[choiceKey()]||{};
+const groupId=()=>settings().group??s?.roster??'';
+const groupLabel=r=>r.name+'　'+r.rows.length+'名';
+function note(msg){
+  const modal=document.querySelector('dialog[open]');
+  (modal||document.body).append($('toast'));
+  $('toast').hidden=false;text('toast',msg);clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>$('toast').hidden=true,3500);
+}
+async function save(values){await db.set(values);Object.assign(cache,values);render()}
+function select(id){
+  chosen=id;mode='att';filter='全員';
+  history.replaceState(null,'','#'+id);
+  render();
+}
+function nav(){
+  const list=records(),q=$('find').value.toLowerCase();
+  text('num',list.length+'件');$('history').replaceChildren();
+  for(const entry of list){
+    const a=entry;
+    if(!(a.title+' '+a.code+' '+day(a.start)).toLowerCase().includes(q))continue;
+    const b=button('',()=>select(a.id),'history'+(a.id===chosen?' selected':''));
+    const count=mergePeople(a,!cache['settings:'+a.id]?.noNet).people.length;
+    b.append(el('b',a.title),el('small',day(a.start)+'　'+time(a.start).slice(0,5)+'　'+count+'名'),
+      el('small',!a.end?'● 記録中':a.reason==='手動保存'?'手動保存':a.code));
+    $('history').append(b);
+  }
+  if(!$('history').children.length)$('history').append(el('p',list.length?'検索結果がありません':'まだ会議はありません','note'));
+}
+function options(select,blank,selected){
+  select.replaceChildren(new Option(blank,''));
+  for(const r of groups())select.add(new Option(groupLabel(r),r.id));
+  select.value=selected||'';
+}
+function pill(v){return el('span',v,'pill '+(['参加中','出席'].includes(v)?'good':['欠席','欠席候補'].includes(v)?'bad':['未参加','要確認','確認待ち','記録不足'].includes(v)?'warn':''))}
+function table(headers,rows,empty){
+  const t=el('table'),head=t.createTHead().insertRow(),body=t.createTBody();
+  for(const h of headers)head.append(el('th',h));
+  for(const line of rows){
+    const tr=body.insertRow();
+    for(const v of line)tr.insertCell().append(v instanceof Node?v:document.createTextNode(v??'—'));
+  }
+  $('table').replaceChildren(rows.length?t:el('div',empty,'empty'));
+}
+function render(){
+  if(!cache['meet:'+chosen])chosen=records()[0]?.id||'';
+  nav();raw=cache['meet:'+chosen];
+  $('welcome').hidden=!!raw;$('report').hidden=!raw;
+  if(!raw){s=null;return}
+  // Attendance uses the screen record plus Meet's own participant updates (see merge.js).
+  const merged=mergePeople(raw,!settings().noNet);
+  s={...raw,people:merged.people};mergeInfo=merged.info;
+  g=cache.groups?.[groupId()];
+  match=g?compare(s,g,decisions()):null;
+  if(mode==='net'&&!s.net)mode='att';
+  const ended=!!s.end, cmp=mode==='cmp', netMode=mode==='net';
+  $('remove').hidden=!ended;$('save').hidden=ended;
+  text('title',s.title);text('eyebrow',(ended?'記録済み　/　'+s.reason:'● 記録中')+'　 ·　'+s.code);
+  text('meta',day(s.start)+'　'+time(s.start)+' 〜 '+(ended?(day(s.start)===day(s.end)?'':day(s.end)+' ')+time(s.end):'現在')+'　　対象時間 '+dur((s.end||s.last)-s.start));
+  const n=state=>match?.items.filter(x=>x.state===state).length;
+  const stat=g?[['記録した参加者',s.people.length],['名簿の出席',n('出席')+' / '+g.rows.length],['要確認',n('要確認')], [ended?'欠席候補 / 確定':'未参加',ended?n('欠席候補')+' / '+n('欠席'):n('未参加')]]:
+    [['記録した参加者',s.people.length],['参加者欄の最大人数',s.peak||'—'],['複数回参加',s.people.filter(p=>p.spans.length>1).length],['平均滞在時間',s.people.length?dur(s.people.reduce((n,p)=>n+lengthMs(p),0)/s.people.length):'—']];
+  $('stats').replaceChildren(...stat.map(([k,v])=>{const d=el('div',k,'stat');d.append(el('b',v));return d}));
+  const info=mergeInfo,netOk=info.used&&info.devices>0,screenGap=!raw.full||raw.gap||raw.peak>raw.people.length;
+  const warn=[
+    !s.people.length?'参加者名を取得できていません。Meet の参加者欄を確認してください。欠席は判定できません。':'',
+    s.people.length&&screenGap?(netOk?'画面では参加者欄を十分に確認できなかった時間がありますが、通信の記録で補っています。':
+      '参加者欄を十分に確認できなかった時間があります。記録漏れや滞在時間の誤差にご注意ください。'+(info.used?' 通信の記録もありません。':'')):'',
+    info.added?'画面で確認できなかった '+info.added+'名を通信の記録で補いました（取得元「通信のみ」）。':'',
+    info.sameName?'同じ名前の参加者がいるため、画面と通信の対応を名前だけでは決められませんでした。人数は多い方に合わせています。':'',
+    info.used&&!info.devices&&raw.people.length?'通信から参加者を受信できませんでした。画面の記録だけで判定しています。':'',
+    info.used&&info.failed>5&&info.failed>info.decoded?'通信の解析に失敗が多く、補えていない人がいる可能性があります。':'',
+  ].filter(Boolean).join(' ');
+  $('warning').hidden=!warn;text('warning',warn);
+  $('netWrap').hidden=!raw.net;$('useNet').checked=!settings().noNet;
+  $('att').classList.toggle('active',!cmp&&!netMode);$('cmp').classList.toggle('active',cmp);
+  $('netTab').hidden=!s.net;$('netTab').classList.toggle('active',netMode);
+  $('rosterTools').hidden=!cmp;
+  if(netMode)renderNet();
+  else if(!cmp){
+    const heads=['表示名','取得元','状態','初回確認','最終確認','滞在時間','発言推定','入室回数'];
+    const rows=s.people.map(p=>{
+      const name=el('div',p.name);
+      if(p.altNames?.length)name.append(el('small','別の表示名 '+p.altNames.join('、')));
+      if(p.spans.length>1)name.append(el('small',period(p)));
+      const state=ended?'記録済み':p.visible?'参加中':p.spans.at(-1).closed?'退出':'確認待ち';
+      return [name,el('small',p.src||'画面'),pill(state),time(p.spans[0].start),time(p.spans.at(-1).end),dur(lengthMs(p)),dur(p.talk),p.spans.length];
+    });
+    table(heads,rows,'参加者の記録がありません');
+    exportRows=[[...heads,'入退室の内訳'],...rows.map((r,i)=>[s.people[i].name,r[1].textContent,r[2].textContent,...r.slice(3),period(s.people[i])])];
+    text('foot',g?'予定名簿「'+g.name+'」と照合中。「名簿照合」で欠席候補を確認できます。':'「名簿照合」で予定名簿を選択すると、欠席候補を確認できます。');
+  }else{
+    options($('which'),'予定名簿を選択',g?.id);$('filters').replaceChildren();
+    $('copy').disabled=!n('欠席');$('copyPresent').disabled=!g;
+    exportRows=[];
+    if(!g){
+      table([],[],'「＋ 名簿」から氏名を貼り付けるか、登録済みの予定名簿を選んでください。');text('foot','');
+    }else{
+      const list=[...match.items,...match.extra.map(p=>({p,state:'未照合',reason:'名簿との対応なし'}))];
+      const cats=['全員',ended?'欠席候補':'未参加','要確認','出席',ended?'欠席':'','未照合','記録不足'].filter(k=>k&&(k!=='記録不足'||n(k)));
+      if(!cats.includes(filter))filter='全員';
+      const subset=k=>list.filter(x=>k==='全員'?!!x.a:x.state===k);
+      for(const k of cats)$('filters').append(button((k==='全員'?'名簿全員':k)+' '+subset(k).length,()=>{filter=k;render()},filter===k?'active':''));
+      const view=subset(filter);
+      const heads=['名簿氏名','Meet 表示名','判定','理由'];
+      table([...heads,'確認'],view.map(x=>{
+        const name=el('div',x.a?.name||'—');
+        if(x.a)name.append(el('small',[x.a.num,x.a.dept].filter(Boolean).join(' / ')));
+        return [name,x.p?.name||x.choices?.map(c=>c.p.name).join('、')||'—',pill(x.state),reasonOf(x),x.a?button('判定を修正',()=>review(x)):'—'];
+      }),'この条件に該当する人はいません');
+      exportRows=[[...heads,'取得元','ID','所属','予定名簿'],...view.map(x=>[x.a?.name,x.p?.name,x.state,x.reason,x.p?.src||'',x.a?.num,x.a?.dept,g.name])];
+      text('foot','予定名簿 '+g.rows.length+'名 ＋ 未照合の参加記録 '+match.extra.length+'件。欠席候補は「判定を修正」で確定できます。コピーは確定した欠席者のみ、ファイル出力は表示中の行が対象です。');
+    }
+  }
+  for(const id of ['csv','excel','pdf'])$(id).disabled=exportRows.length<=1;
+}
+const reasonOf=x=>x.reason+(x.p?.src==='通信のみ'?'（通信のみで確認）':'');
+// The network record on its own, next to the screen record, to check how the two line up.
+const squash=v=>String(v||'').normalize('NFKC').replace(/\s+/g,'').toLowerCase();
+function netLink(d){
+  const byId=raw.people.find(p=>p.ids.includes('id:'+d.id));
+  if(byId)return {p:byId,how:'ID 一致'};
+  const same=raw.people.filter(p=>squash(p.name)===squash(d.name));
+  return same.length===1?{p:same[0],how:'名前一致'}:same.length>1?{how:'同名が複数'}:{how:'画面記録なし'};
+}
+function renderNet(){
+  const n=s.net,list=Object.values(n.devices).sort((a,b)=>a.first-b.first),links=new Map(list.map(d=>[d,netLink(d)]));
+  const heads=['表示名','端末 ID','状態','初回受信','最終受信','入室回数','区分','画面記録との対応'];
+  const rows=list.map(d=>{
+    const name=el('div',d.name||'（名前なし）');
+    if(d.names.length)name.append(el('small','以前の表示名 '+d.names.join('、')));
+    const kind=[d.self?'自分':'',d.primary?'従属端末':'',d.src.includes('sync')?'初期一覧':''].filter(Boolean).join(' / ')||'—';
+    const state=d.state==='left'?'退出':s.end?'記録済み':'参加中';
+    return [name,el('small',d.id),pill(state),time(d.first),time(d.last),d.events.filter(e=>e[0]==='joined').length,kind,links.get(d).how];
+  });
+  table(heads,rows,'通信から参加者を読み取れていません');
+  exportRows=[heads,...rows.map((r,i)=>[list[i].name,list[i].id,r[2].textContent,...r.slice(3)])];
+  const st=n.stats,main=list.filter(d=>!d.primary);
+  const used=new Set([...links.values()].map(x=>x.p).filter(Boolean));
+  const domOnly=raw.people.filter(p=>!used.has(p)).map(p=>p.name);
+  const idHits=[...links.values()].filter(x=>x.how==='ID 一致').length;
+  const fmt=o=>Object.entries(o||{}).map(([k,v])=>k+' ×'+v).join('、')||'なし';
+  $('foot').replaceChildren(
+    el('span','通信で確認した端末 '+main.length+'件（従属端末 '+(list.length-main.length)+'件）・ 画面記録 '+raw.people.length+'名 ・ 端末 ID が画面の ID と一致 '+idHits+'件'),el('br'),
+    el('span','画面記録のみ：'+(domOnly.join('、')||'なし')),el('br'),
+    el('span','受信 '+st.msgs+'件（'+Math.round(st.bytes/1024)+' KB）・ 端末情報 '+st.decoded+'件 ・ 初期一覧 '+st.syncs+'回（'+st.syncDevices+'端末）・ 解析失敗 '+st.failed+'件'),el('br'),
+    el('span','DataChannel：'+fmt(st.channels)),el('br'),
+    el('span','端末情報を含まないメッセージの構造：'+fmt(st.outlines)));
+}
+function review(x){
+  editing=x.a.key;text('target',x.a.name+' の判定');
+  const picks=$('pick');picks.replaceChildren(new Option('参加者を選択してください',''));
+  if(s.end && s.people.length)picks.add(new Option('欠席として確定','absent'));
+  const sorted=[...new Set([x.p,...(x.choices||[]).map(c=>c.p),...s.people].filter(Boolean))];
+  for(const p of sorted){
+    const other=match.items.find(t=>t.a.key!==editing&&t.p===p);
+    const opt=new Option(p.name+'　'+time(p.spans[0].start)+'　#'+(s.people.indexOf(p)+1)+(other?'（'+other.a.name+' に割当済み）':''),p.key);
+    opt.disabled=!!other;picks.add(opt);
+  }
+  picks.value=x.p?.key||'';$('remember').checked=false;$('choice').showModal();
+}
+$('matchForm').onsubmit=async e=>{
+  e.preventDefault();
+  const pick=$('pick').value;if(!pick)return note('参加者を選んでください');
+  const cfg={...settings(),group:g.id,[choiceKey()]:{...decisions(),[editing]:pick}};
+  const updates={[settingKey()]:cfg};
+  if($('remember').checked && pick!=='absent'){
+    const alias=s.people.find(p=>p.key===pick).name,entry=g.rows.find(r=>r.key===editing);
+    if(!entry.aliases.includes(alias))entry.aliases.push(alias);
+    updates.groups=cache.groups;
+  }
+  await save(updates);$('choice').close();note('判定を更新しました');
+};
+click('reset',async()=>{
+  const cfg=structuredClone(settings());if(cfg[choiceKey()])delete cfg[choiceKey()][editing];
+  await save({[settingKey()]:cfg});$('choice').close();
+});
+let draftRows=[],loadNumber=0;
+function transferStatus(msg='',invalid=false){
+  $('importStatus').hidden=!msg;
+  $('importStatus').classList.toggle('invalid',invalid);
+  text('importStatus',msg);
+}
+function countNames(){
+  const n=rosterLines($('rosterText').value).length;
+  text('rosterCount',n+'名');$('exportRoster').disabled=!n;
+}
+function showNames(rows){
+  draftRows=rows;
+  $('rosterText').value=rows.map(r=>r.name).join('\n');
+  $('rosterText').scrollTop=0;
+  countNames();
+}
+function fill(){
+  ++loadNumber;
+  const r=cache.groups?.[$('editGroup').value];
+  $('groupName').value=r?.name||'';$('upload').value='';
+  $('default').checked=!r||r.id===cache.defaultRoster;$('delGroup').hidden=!r;
+  showNames(r?.rows||[]);
+  transferStatus();
+}
+function editor(fresh){
+  options($('editGroup'),'＋ 新規作成',fresh?'':g?.id||cache.defaultRoster||groups()[0]?.id);
+  fill();$('editor').showModal();
+}
+function draft(){
+  const name=checkName($('groupName').value.trim()||'予定名簿');
+  const value=$('rosterText').value;
+  const rows=readDraftRows(value);
+  if(!rows.length)throw Error('氏名を入力してください。');
+  return {name,rows};
+}
+$('editGroup').onchange=fill;
+$('rosterText').oninput=()=>{
+  countNames();
+  transferStatus();
+};
+function readDraftRows(value){
+  if(value.includes('\t')||/^(氏名|名前|姓名|参加者名)\s*,/.test(value)){
+    const rows=rosterRows(parseRows(value));
+    for(const row of rows)row.name=checkName(row.name);
+    return rows;
+  }
+  const names=rosterLines(value);
+  if(names.length>1&&/^(氏名|姓名|参加者名|名前|氏名\s*ふりがな\s*別名\s*ID\s*所属)$/.test(names[0]))names.shift();
+  return restoreRows(names,draftRows);
+}
+$('rosterText').onchange=()=>{
+  const value=$('rosterText').value;
+  try{
+    if(!value.trim())return;
+    const rows=readDraftRows(value);
+    if(value.includes('\t')||rows.length!==rosterLines(value).length||/^(氏名|名前|姓名|参加者名)\s*,/.test(value))showNames(rows);
+  }catch(err){transferStatus(err.message,true)}
+};
+$('rosterFormat').onchange=()=>{
+  text('transferHelp',$('rosterFormat').value==='json'?
+    '別の端末に移すときは、名簿名・氏名・記憶した別名を含む JSON を取り込んでください。':
+    '氏名を一人一行のテキストで保存します。ファイル名が取り込み時の名簿名になります。');
+};
+$('rosterFormat').onchange();
+click('exportRoster',()=>{
+  try{
+    const {name,rows}=draft();
+    downloadRoster(name,rows,$('rosterFormat').value);
+    transferStatus(rows.length+'名のダウンロードを開始しました。');
+  }catch(err){transferStatus(err.message,true)}
+});
+click('importRoster',()=>$('upload').click());
+$('upload').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  const ticket=++loadNumber;
+  e.target.value='';
+  try{
+    const result=await readRoster(f);
+    if(ticket!==loadNumber||!$('editor').open)return;
+    const taken=new Set(groups().map(r=>r.name));
+    const base=result.name||'予定名簿';
+    let name=base;
+    for(let i=2;taken.has(name);i++){
+      const suffix=' ('+i+')';
+      name=base.slice(0,80-suffix.length)+suffix;
+    }
+    $('editGroup').value='';
+    $('groupName').value=name;
+    $('default').checked=!cache.defaultRoster;
+    $('delGroup').hidden=true;
+    showNames(result.rows);
+    transferStatus(result.rows.length+'名を読み込みました。「保存して使用」で新しい名簿として登録します。');
+  }catch(err){if(ticket===loadNumber)transferStatus(err.message,true)}
+};
+$('rosterForm').onsubmit=async e=>{
+  e.preventDefault();
+  try{
+    if(!$('groupName').value.trim())throw Error('名簿名を入力してください');
+    const {name,rows}=draft();
+    const id=$('editGroup').value||crypto.randomUUID(),prev=cache.groups?.[id];
+    if(prev && !confirm('この名簿を使用する過去の会議も再照合されます。更新しますか？'))return;
+    const updates={groups:{...cache.groups,[id]:{id,name,rows}}};
+    if($('default').checked)updates.defaultRoster=id;else if(cache.defaultRoster===id)updates.defaultRoster='';
+    if(s){updates[settingKey()]=groupId()===id?{...settings(),group:id}:{group:id};mode='cmp';filter='全員'}
+    await save(updates);$('editor').close();note(rows.length+'名の名簿を保存しました');
+  }catch(err){note(err.message)}
+};
+click('delGroup',async()=>{
+  const id=$('editGroup').value;if(!id||!confirm('この名簿と別名を削除しますか？ この名簿を使用した照合結果も参照できなくなります。'))return;
+  const gs={...cache.groups};delete gs[id];
+  await save({groups:gs,defaultRoster:cache.defaultRoster===id?'':cache.defaultRoster||''});$('editor').close();
+});
+$('which').onchange=async e=>{
+  const id=e.target.value;
+  if(['choices'].some(k=>Object.keys(settings()[k]||{}).length) && !confirm('名簿を変更すると今回の手動判定が解除されます。変更しますか？'))return render();
+  filter='全員';await save({[settingKey()]:{group:id}});
+};
+// 出席者をコピー: "A、B、C　計3+2名 Dさん、Eさん" — roster order, then participants not on the roster.
+const tidyRoster=v=>String(v||'').trim().replace(/[\s\u3000]+/g,' ').replace(/(?<=[^\x00-\x7f]) (?=[^\x00-\x7f])/g,'');
+const tidyMeet=v=>tidyRoster(String(v||'').replace(/\s*[（(][ぁ-ゖァ-ヺーｦ-ﾟ・\s\u3000]+[）)]\s*$/u,'')).replace(/さん$/,'');
+function selfKeys(){
+  const me=Object.values(s.net?.devices||{}).filter(d=>d.self);
+  return new Set(s.people.filter(p=>p.self||me.some(d=>p.ids.includes('id:'+d.id)||squash(p.name)===squash(d.name))).map(p=>p.key));
+}
+function presentParts(){
+  const present=match.items.filter(x=>x.state==='出席').map(x=>tidyRoster(x.a.name));
+  const omit=new Set(settings().omitExtra??[...selfKeys()]);
+  const seen=new Set(),extras=[];
+  for(const p of match.extra){
+    const name=tidyMeet(p.name);
+    if(!name||omit.has(p.key)||seen.has(squash(name)))continue;
+    seen.add(squash(name));extras.push(name);
+  }
+  return {present,extras,omit};
+}
+function presentText(){
+  const {present,extras}=presentParts();
+  return present.join('、')+'　計'+present.length+(extras.length?'+'+extras.length+'名 '+extras.map(v=>v+'さん').join('、'):'名');
+}
+function fillPresent(){
+  const {present,extras,omit}=presentParts(),self=selfKeys();
+  $('extraList').replaceChildren();
+  for(const p of match.extra){
+    const box=document.createElement('input');box.type='checkbox';box.checked=!omit.has(p.key);
+    box.onchange=async()=>{
+      const next=new Set(presentParts().omit);
+      if(box.checked)next.delete(p.key);else next.add(p.key);
+      await db.set({[settingKey()]:{...settings(),omitExtra:[...next]}});cache[settingKey()]={...settings(),omitExtra:[...next]};
+      fillPresent();
+    };
+    const label=el('label');label.append(box,document.createTextNode(tidyMeet(p.name)||p.name),el('small',(self.has(p.key)?'（自分）':'')+'　元の表示名 '+p.name));
+    $('extraList').append(label);
+  }
+  if(!match.extra.length)$('extraList').append(el('span','いません','empty'));
+  $('presentText').value=presentText();
+  text('presentCount','名簿の出席 '+present.length+'名 ＋ 名簿外 '+extras.length+'名');
+  const pending=match.items.filter(x=>x.state==='要確認').length;
+  const warn=[pending?'要確認の '+pending+'名は含まれていません。「判定を修正」で出席に確定すると含まれます。':'',
+    !s.end?'会議はまだ記録中です。現時点までの出席者です。':''].filter(Boolean).join(' ');
+  $('presentWarn').hidden=!warn;text('presentWarn',warn);
+}
+click('copyPresent',()=>{fillPresent();$('presentDialog').showModal()});
+click('doCopyPresent',async()=>{
+  const v=$('presentText').value;
+  try{await navigator.clipboard.writeText(v);$('presentDialog').close();note('出席者をコピーしました')}
+  catch{$('presentText').select();note('選択された文字をコピーしてください（Ctrl+C）')}
+});
+click('copy',async()=>{
+  const names=match.items.filter(x=>x.state==='欠席').map(x=>x.a.name);
+  try{await navigator.clipboard.writeText(names.join('\n'));note(names.length+'名をコピーしました')}catch{prompt('選択してコピーしてください',names.join('、'))}
+});
+click('remove',async()=>{
+  if(!s?.end||!confirm('この会議の記録を削除しますか？'))return;
+  const keys=['meet:'+chosen,settingKey()];await chrome.runtime.sendMessage({type:'deleteRecord',id:chosen});keys.forEach(k=>delete cache[k]);select('');
+});
+click('save',async()=>{
+  const id=await chrome.runtime.sendMessage({type:'snapshot',id:chosen});
+  if(typeof id==='string'){
+    await db.set({['settings:'+id]:{...settings(),group:groupId()}});
+    note('現在の記録を履歴に保存しました。記録は継続します');
+  }else note('保存できませんでした。履歴を確認してください');
+});
+function file(kind){
+  const src=mode==='net'?'通信の記録':mergeInfo.used?'画面＋通信':'画面記録';
+  const rows=exportRows.map((r,i)=>i? [day(s.start),time(s.start),s.title,s.code,src,...r]:['開催日','集計開始','会議名','会議コード','取得元',...r]);
+  download(rows,kind,'Tenko_'+day(s.start).replaceAll('/','')+'_'+time(s.start).replaceAll(':','')+'_'+(mode==='cmp'?'照合':mode==='net'?'通信':'参加者'));
+}
+click('csv',()=>file('csv'));click('excel',()=>file('xlsx'));click('pdf',()=>window.print());
+click('att',()=>{mode='att';render()});
+$('useNet').onchange=async e=>{
+  if(Object.keys(decisions()).length&&!confirm('取得元を切り替えると、通信のみで確認した人への手動判定は外れる場合があります。切り替えますか？'))return render();
+  await save({[settingKey()]:{...settings(),noNet:!e.target.checked}});
+};click('netTab',()=>{mode='net';render()});click('cmp',()=>{mode='cmp';render()});
+click('manage',()=>editor(false));click('newRoster',()=>editor(true));click('startRoster',()=>editor(true));
+$('find').oninput=nav;
+for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>b.closest('dialog').close();
+chrome.storage.onChanged.addListener((changes,area)=>{
+  if(area!=='local')return;
+  for(const [key,val] of Object.entries(changes)){if(val.newValue===undefined)delete cache[key];else cache[key]=val.newValue}
+  if(!document.querySelector('dialog[open]'))render();
+});
+for(const d of document.querySelectorAll('dialog'))d.onclose=render;
+window.onunhandledrejection=e=>note('操作を完了できませんでした。'+e.reason.message);
+document.addEventListener('DOMContentLoaded',async()=>{
+  cache=await db.get(null);
+  const panel=new URLSearchParams(location.search).get('open');
+  if(panel)history.replaceState(null,'',location.pathname+location.hash);
+  select(location.hash.slice(1));
+  if(panel==='roster')editor(false);
+});

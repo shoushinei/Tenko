@@ -1,0 +1,17 @@
+// npm test: runs the unit test first, then each browser test one after another, and prints a summary.
+// Run one only: node tests/run-all.cjs net   (matches file names)
+const {spawnSync}=require('child_process'),path=require('path');
+const all=['merge-test','test','roster-test','guide-test','tile-test','net-test','present-test'];
+const pick=process.argv.slice(2),list=pick.length?all.filter(t=>pick.some(p=>t.includes(p))):all;
+const results=[];
+for(const t of list){
+  const start=Date.now();
+  console.log(`\n── ${t} ──`);
+  const r=spawnSync(process.execPath,[path.join(__dirname,t+'.cjs')],{stdio:'inherit',timeout:300000});
+  results.push([t,r.status===0,((Date.now()-start)/1000).toFixed(1)+'s']);
+}
+console.log('\n結果');
+for(const [t,ok,time] of results)console.log(`  ${ok?'PASS':'FAIL'}  ${t.padEnd(14)} ${time}`);
+const failed=results.filter(r=>!r[1]).length;
+console.log(failed?`\n${failed} 件失敗`:`\nすべて成功（${results.length} 件）`);
+process.exitCode=failed?1:0;

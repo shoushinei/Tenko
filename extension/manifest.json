@@ -1,0 +1,57 @@
+{
+  "manifest_version": 3,
+  "name": "Tenko ｜ Meet の点呼・出欠",
+  "version": "0.7.0",
+  "icons": {
+    "16": "icon16.png",
+    "32": "icon32.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  },
+  "description": "Google Meet の参加者を画面と通信の両方から端末内に記録し、予定名簿と照合して出席者・欠席者を確認します。",
+  "minimum_chrome_version": "120",
+  "permissions": [
+    "storage",
+    "alarms",
+    "unlimitedStorage"
+  ],
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "action": {
+    "default_title": "Tenko を開く"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://meet.google.com/*"
+      ],
+      "js": [
+        "net-tap.main.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://meet.google.com/*"
+      ],
+      "js": [
+        "pb.js",
+        "net-relay.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://meet.google.com/*"
+      ],
+      "js": [
+        "observe.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "version_name": "0.7.0",
+  "short_name": "Tenko"
+}

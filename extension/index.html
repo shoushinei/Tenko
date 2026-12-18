@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ja"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tenko | Meet の点呼・出欠</title>
+<link rel="icon" href="icon32.png">
+<link rel="stylesheet" href="style.css">
+<script defer src="fflate.js"></script><script defer src="files.js"></script>
+<script defer src="match.js"></script><script defer src="merge.js"></script><script defer src="roster.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<header><div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#3C3489"/><circle cx="14" cy="12" r="3.6" fill="#fff"/><path d="M8.5 27v-4.5a5.5 5.5 0 0 1 11 0V27z" fill="#fff"/><path d="M19.5 17.5L23.5 6" stroke="#FAC775" stroke-width="2.8" stroke-linecap="round"/><circle cx="23.8" cy="5.6" r="2.2" fill="#FAC775"/></svg>Tenko</div>
+<span class="subtitle">点呼・出欠</span><span class="spacer"></span><small>このブラウザに保存</small>
+<a class="helpLink" id="help" href="使い方.html" target="_blank" rel="noopener"><span aria-hidden="true">?</span>使い方</a>
+<button id="manage">予定名簿を管理</button></header>
+<div class="shell">
+<aside><div class="line"><h2>会議履歴</h2><span id="num"></span></div>
+<input type="search" id="find" placeholder="会議名・コード・日付で検索" aria-label="履歴を検索">
+<nav id="history"></nav></aside>
+<main>
+<section id="welcome" hidden>
+<div class="mark">✓</div>
+<h1>最初の会議を記録しましょう</h1>
+<p>Google Meet に参加すると記録が始まり、退出時にここに出席者の一覧が開きます。<br>名簿の登録は後からでも大丈夫です。</p>
+<div class="box intro"><h2>会議中の確認</h2><p>Meet 上部中央の小さな表示「● 9/12名」で取得人数を確認できます（ドラッグで移動できます）。参加者欄が一度自動で開きます。<br>人数が足りないときは参加者欄を開き、一覧の最後までスクロールしてください。</p></div>
+<div class="line"><button id="startRoster" class="primary">予定名簿を登録する</button><a class="helpLink" href="使い方.html#methods" target="_blank" rel="noopener">記録方法の違い</a></div>
+</section>
+<section id="report" hidden>
+<div class="line"><div id="eyebrow"></div><span class="spacer"></span><button id="save">今の状態を保存</button><button id="remove" class="plain">履歴を削除</button></div>
+<h1 id="title"></h1><p id="meta"></p>
+<div id="stats"></div>
+<div id="warning" hidden></div>
+<label class="check" id="netWrap" hidden><input type="checkbox" id="useNet" checked>通信の記録で補う（画面で確認できなかった参加者も出席に含める）</label>
+<div class="tools">
+<div class="tabs"><button id="att" class="tab">参加記録</button><button id="cmp" class="tab">名簿照合</button><button id="netTab" class="tab" hidden>通信の記録</button></div>
+<span class="spacer"></span>
+<button id="csv">CSV</button><button id="excel">Excel</button><button id="pdf">印刷 / PDF</button>
+</div>
+<div id="rosterTools" hidden>
+<div class="line"><select id="which" aria-label="予定名簿"></select><button id="newRoster">＋ 名簿</button><span class="spacer"></span><button id="copyPresent" class="primary">出席者をコピー</button><button id="copy">欠席者をコピー</button></div>
+<div id="filters"></div>
+</div>
+<div id="table" class="box"></div>
+<p class="note" id="foot"></p><p class="note" id="explain">この端末で Meet の画面と通信から確認した範囲です。「通信のみ」は画面に映らなかったが Meet の通信で参加を確認できた人です。入退室は初回・最終確認時刻です。発言時間は画面表示からの推定です。「—」は情報なし。録音はしません。</p>
+</section>
+</main>
+</div>
+<dialog id="editor"><form id="rosterForm">
+<div class="line"><h2>予定名簿を管理</h2><span class="spacer"></span><a class="helpLink" href="使い方.html#roster" target="_blank" rel="noopener">登録・移行の手順</a><button type="button" data-close>閉じる</button></div>
+<div class="groupFields">
+<label>名簿を選択<select id="editGroup"></select></label>
+<label>名簿名<input id="groupName" required placeholder="例　金曜研修" maxlength="80"></label>
+</div>
+<div class="line"><label for="rosterText">氏名を一人ずつ改行して入力</label><span class="spacer"></span><span id="rosterCount" class="pill good" aria-live="polite">0名</span></div>
+<textarea id="rosterText" rows="8" required placeholder="山田 太郎&#10;佐藤 花子" spellcheck="false"></textarea>
+<div class="transfer">
+<div class="line">
+<button type="button" id="importRoster">名簿を取り込む</button>
+<input type="file" id="upload" hidden accept=".json,.csv,.txt,.tsv,.xlsx">
+<span class="spacer"></span>
+<select id="rosterFormat" aria-label="保存形式"><option value="json">移行用 JSON</option><option value="txt">氏名のみ TXT</option></select>
+<button type="button" id="exportRoster">ダウンロード</button>
+</div>
+<p id="transferHelp" class="note"></p>
+<p id="importStatus" role="status" hidden></p>
+</div>
+<label class="check"><input type="checkbox" id="default" checked>次回の会議から自動で照合する</label>
+<div class="line"><button type="button" class="danger" id="delGroup">名簿を削除</button><span class="spacer"></span><button type="submit" class="primary">保存して使用</button></div>
+</form></dialog>
+<dialog id="choice"><form id="matchForm">
+<div class="line"><h2 id="target"></h2><span class="spacer"></span><button type="button" data-close>閉じる</button></div>
+<label>今回の参加記録<select id="pick"></select></label>
+<label class="check"><input type="checkbox" id="remember">この名簿に別名として記憶する</label>
+<div class="line"><button type="button" id="reset">自動判定に戻す</button><span class="spacer"></span><button class="primary" type="submit">確定</button></div>
+</form></dialog>
+<dialog id="presentDialog">
+<div class="line"><h2>出席者をコピー</h2><span class="spacer"></span><button type="button" data-close>閉じる</button></div>
+<p class="note">名簿で「出席」の人を名簿順に並べ、名簿にない参加者を「＋」で後ろに付けます。</p>
+<div id="presentWarn" hidden></div>
+<h3 class="sub">名簿にない参加者<small id="extraHelp">　チェックを外すと除外します（自分・スタッフなど）</small></h3>
+<div id="extraList"></div>
+<label for="presentText">コピーする内容（直接編集もできます）</label>
+<textarea id="presentText" rows="6" spellcheck="false"></textarea>
+<div class="line"><span id="presentCount" class="note"></span><span class="spacer"></span><button type="button" id="doCopyPresent" class="primary">コピー</button></div>
+</dialog>
+<output id="toast" hidden></output>
+</body></html>
