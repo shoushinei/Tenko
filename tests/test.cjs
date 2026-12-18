@@ -42,9 +42,9 @@ try{
   await a.setViewportSize({width:1360,height:1080});
   await a.waitForSelector('#toast',{state:'hidden'});
   await a.screenshot({path:path.join(out,'compare.png')});
-  await a.locator('#table tr').filter({hasText:'高橋一郎'}).getByRole('button').click();
+  await a.locator('#table tr').filter({hasText:'高橋一郎'}).getByRole('button',{name:'判定を修正'}).click();
   await a.selectOption('#pick',{index:2});await a.check('#remember');await a.click('#matchForm button[type=submit]');
-  await a.locator('#table tr').filter({hasText:'伊藤結衣'}).getByRole('button').click();
+  await a.locator('#table tr').filter({hasText:'伊藤結衣'}).getByRole('button',{name:'判定を修正'}).click();
   await a.selectOption('#pick','absent');await a.click('#matchForm button[type=submit]');
   await a.waitForSelector('#copy:enabled');await a.click('#copy');
   console.log('PASS manual',await a.locator('#table').innerText());

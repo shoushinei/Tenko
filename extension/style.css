@@ -18,6 +18,8 @@ button{cursor:pointer;font-size:13px;white-space:nowrap;font-weight:600;transiti
 button:hover{background:#f0f6f3;border-color:#9ab7ab}button:disabled{opacity:.52;cursor:default}
 button:focus-visible,input:focus,select:focus,textarea:focus{outline:2px solid #48ae91;outline-offset:2px}
 .primary{background:var(--green);color:white;border-color:transparent}.primary:hover{background:#045943}
+#historyTools{gap:4px;margin:8px 0 0 2px}#historyTools button{padding:5px 8px;font-size:12px}
+.rowActions{display:flex;gap:6px;flex-wrap:wrap}td button.quick,#filters button.quick{color:#a43727;border-color:#e3b9ae;background:#fff7f4}
 .plain,.danger{color:#726762;background:none;border-color:transparent}.danger{color:#a43727}
 .shell{display:grid;grid-template-columns:276px minmax(0,1fr);min-height:calc(100vh - 72px)}
 aside{background:white;border-right:1px solid var(--line);padding:28px 18px}

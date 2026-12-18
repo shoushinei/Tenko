@@ -36,7 +36,7 @@ try{
   assert.equal(await a.inputValue('#presentText'),second,'exclusion remembered');
   // Link 青木りこ to the roster's 欠席 太郎 slot → moves from "+" to "計".
   await a.click('#presentDialog [data-close]');
-  await a.locator('#table tr').filter({hasText:'欠席 太郎'}).getByRole('button').click();
+  await a.locator('#table tr').filter({hasText:'欠席 太郎'}).getByRole('button',{name:'判定を修正'}).click();
   const v=await a.evaluate(()=>[...document.querySelectorAll('#pick option')].find(o=>o.text.startsWith('青木りこ')).value);await a.selectOption('#pick',v);await a.click('#matchForm button[type=submit]');
   await a.waitForSelector('#toast',{state:'hidden'});
   await a.click('#copyPresent');

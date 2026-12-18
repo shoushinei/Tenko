@@ -5,7 +5,7 @@
 <link rel="icon" href="icon32.png">
 <link rel="stylesheet" href="style.css">
 <script defer src="fflate.js"></script><script defer src="files.js"></script>
-<script defer src="match.js"></script><script defer src="merge.js"></script><script defer src="roster.js"></script>
+<script defer src="match.js"></script><script defer src="merge.js"></script><script defer src="meetings.js"></script><script defer src="roster.js"></script>
 <script defer src="app.js"></script>
 </head>
 <body>
@@ -15,6 +15,8 @@
 <button id="manage">予定名簿を管理</button></header>
 <div class="shell">
 <aside><div class="line"><h2>会議履歴</h2><span id="num"></span></div>
+<div class="line" id="historyTools"><button id="importMeetings" class="plain">記録を取り込む</button><button id="exportAll" class="plain">すべて書き出す</button></div>
+<input type="file" id="meetingFile" hidden accept=".json" multiple>
 <input type="search" id="find" placeholder="会議名・コード・日付で検索" aria-label="履歴を検索">
 <nav id="history"></nav></aside>
 <main>
@@ -26,7 +28,7 @@
 <div class="line"><button id="startRoster" class="primary">予定名簿を登録する</button><a class="helpLink" href="使い方.html#methods" target="_blank" rel="noopener">記録方法の違い</a></div>
 </section>
 <section id="report" hidden>
-<div class="line"><div id="eyebrow"></div><span class="spacer"></span><button id="save">今の状態を保存</button><button id="remove" class="plain">履歴を削除</button></div>
+<div class="line"><div id="eyebrow"></div><span class="spacer"></span><button id="save">今の状態を保存</button><button id="exportMeeting">記録を書き出す</button><button id="remove" class="plain">履歴を削除</button></div>
 <h1 id="title"></h1><p id="meta"></p>
 <div id="stats"></div>
 <div id="warning" hidden></div>

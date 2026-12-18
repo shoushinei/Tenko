@@ -24,11 +24,11 @@ const choiceKey=()=>'choices';
 const decisions=()=>settings()[choiceKey()]||{};
 const groupId=()=>settings().group??s?.roster??'';
 const groupLabel=r=>r.name+'　'+r.rows.length+'名';
-function note(msg){
+function note(msg,ms=3500){
   const modal=document.querySelector('dialog[open]');
   (modal||document.body).append($('toast'));
   $('toast').hidden=false;text('toast',msg);clearTimeout(toastTimer);
-  toastTimer=setTimeout(()=>$('toast').hidden=true,3500);
+  toastTimer=setTimeout(()=>$('toast').hidden=true,ms);
 }
 async function save(values){await db.set(values);Object.assign(cache,values);render()}
 function select(id){
@@ -77,7 +77,7 @@ function render(){
   match=g?compare(s,g,decisions()):null;
   if(mode==='net'&&!s.net)mode='att';
   const ended=!!s.end, cmp=mode==='cmp', netMode=mode==='net';
-  $('remove').hidden=!ended;$('save').hidden=ended;
+  $('remove').hidden=!ended;$('exportMeeting').hidden=!ended;$('save').hidden=ended;
   text('title',s.title);text('eyebrow',(ended?'記録済み　/　'+s.reason:'● 記録中')+'　 ·　'+s.code);
   text('meta',day(s.start)+'　'+time(s.start)+' 〜 '+(ended?(day(s.start)===day(s.end)?'':day(s.end)+' ')+time(s.end):'現在')+'　　対象時間 '+dur((s.end||s.last)-s.start));
   const n=state=>match?.items.filter(x=>x.state===state).length;
@@ -124,15 +124,20 @@ function render(){
       if(!cats.includes(filter))filter='全員';
       const subset=k=>list.filter(x=>k==='全員'?!!x.a:x.state===k);
       for(const k of cats)$('filters').append(button((k==='全員'?'名簿全員':k)+' '+subset(k).length,()=>{filter=k;render()},filter===k?'active':''));
+      const pending=subset('欠席候補');
+      if(ended&&filter==='欠席候補'&&pending.length)$('filters').append(button('この '+pending.length+'名をすべて欠席にする',async()=>{
+        if(!confirm('欠席候補の '+pending.length+'名をすべて欠席として確定しますか？\n'+pending.map(x=>x.a.name).join('、')))return;
+        await decide(pending,'absent');note(pending.length+'名を欠席にしました');
+      },'quick'));
       const view=subset(filter);
       const heads=['名簿氏名','Meet 表示名','判定','理由'];
       table([...heads,'確認'],view.map(x=>{
         const name=el('div',x.a?.name||'—');
         if(x.a)name.append(el('small',[x.a.num,x.a.dept].filter(Boolean).join(' / ')));
-        return [name,x.p?.name||x.choices?.map(c=>c.p.name).join('、')||'—',pill(x.state),reasonOf(x),x.a?button('判定を修正',()=>review(x)):'—'];
+        return [name,x.p?.name||x.choices?.map(c=>c.p.name).join('、')||'—',pill(x.state),reasonOf(x),x.a?rowActions(x):'—'];
       }),'この条件に該当する人はいません');
       exportRows=[[...heads,'取得元','ID','所属','予定名簿'],...view.map(x=>[x.a?.name,x.p?.name,x.state,x.reason,x.p?.src||'',x.a?.num,x.a?.dept,g.name])];
-      text('foot','予定名簿 '+g.rows.length+'名 ＋ 未照合の参加記録 '+match.extra.length+'件。欠席候補は「判定を修正」で確定できます。コピーは確定した欠席者のみ、ファイル出力は表示中の行が対象です。');
+      text('foot','予定名簿 '+g.rows.length+'名 ＋ 未照合の参加記録 '+match.extra.length+'件。欠席候補は「欠席にする」で欠席に確定できます（「欠席」から取り消し可）。コピーは確定した欠席者のみ、ファイル出力は表示中の行が対象です。');
     }
   }
   for(const id of ['csv','excel','pdf'])$(id).disabled=exportRows.length<=1;
@@ -169,6 +174,19 @@ function renderNet(){
     el('span','受信 '+st.msgs+'件（'+Math.round(st.bytes/1024)+' KB）・ 端末情報 '+st.decoded+'件 ・ 初期一覧 '+st.syncs+'回（'+st.syncDevices+'端末）・ 解析失敗 '+st.failed+'件'),el('br'),
     el('span','DataChannel：'+fmt(st.channels)),el('br'),
     el('span','端末情報を含まないメッセージの構造：'+fmt(st.outlines)));
+}
+// One click from the list: 欠席候補 → 欠席 (and back), without opening the dialog.
+function rowActions(x){
+  const box=el('div','','rowActions');
+  if(x.state==='欠席候補')box.append(button('欠席にする',async()=>{await decide([x],'absent');note(x.a.name+' を欠席にしました')},'quick'));
+  if(x.state==='欠席'&&decisions()[x.a.key]==='absent')box.append(button('欠席を取り消す',async()=>{await decide([x]);note(x.a.name+' を欠席候補に戻しました')}));
+  box.append(button('判定を修正',()=>review(x)));
+  return box;
+}
+async function decide(list,pick){
+  const ch={...decisions()};
+  for(const x of list){if(pick)ch[x.a.key]=pick;else delete ch[x.a.key]}
+  await save({[settingKey()]:{...settings(),group:g.id,[choiceKey()]:ch}});
 }
 function review(x){
   editing=x.a.key;text('target',x.a.name+' の判定');
@@ -380,6 +398,47 @@ click('save',async()=>{
     note('現在の記録を履歴に保存しました。記録は継続します');
   }else note('保存できませんでした。履歴を確認してください');
 });
+// Meeting record files (meetings.js): one meeting, or every finished meeting, and back.
+function saveText(content,name){
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(new Blob([content],{type:'application/json'}));link.download=name;link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),20000);
+}
+const safeName=v=>String(v).replace(/[\\/:*?"<>|\u0000-\u001f]/g,'_').replace(/[. ]+$/,'').slice(0,60)||'会議';
+const stamp=t=>day(t).replaceAll('/','')+'_'+time(t).slice(0,5).replace(':','');
+click('exportMeeting',()=>{
+  if(!raw?.end)return;
+  saveText(meetingFile([packMeeting(raw,settings(),cache.groups||{})]),'Tenko_記録_'+stamp(raw.start)+'_'+safeName(raw.title)+'.tenko-meeting.json');
+  note('会議記録を書き出しました');
+});
+click('exportAll',()=>{
+  const list=records().filter(m=>m.end);
+  if(!list.length)return note('書き出せる記録済みの会議がありません');
+  saveText(meetingFile(list.map(m=>packMeeting(m,cache['settings:'+m.id]||{},cache.groups||{}))),'Tenko_記録_全'+list.length+'件_'+stamp(Date.now())+'.tenko-meeting.json');
+  note(list.length+'件の会議記録を書き出しました');
+});
+click('importMeetings',()=>$('meetingFile').click());
+$('meetingFile').onchange=async e=>{
+  const files=[...e.target.files];e.target.value='';
+  const updates={},missing=new Set();let added=0,replaced=0,skipped=0,lost=0,last='';
+  for(const f of files){
+    if(f.size>meetingMaxBytes)throw Error(f.name+' は大きすぎます（64 MB まで）');
+    for(const x of unpackMeetings(await f.text(),cache.groups||{})){
+      const key='meet:'+x.meeting.id,old=updates[key]||cache[key];
+      if(old&&!old.end){skipped++;continue}
+      if(old){
+        if(!confirm('「'+x.meeting.title+'」（'+day(x.meeting.start)+'）は既に履歴にあります。取り込んだ内容で上書きしますか？')){skipped++;continue}
+        replaced++;
+      }else added++;
+      updates[key]=x.meeting;updates['settings:'+x.meeting.id]=x.settings;last=x.meeting.id;
+      lost+=x.lost;if(x.rosterName&&!x.rosterFound)missing.add(x.rosterName);
+    }
+  }
+  if(!last)return note('取り込んだ記録はありません'+(skipped?'（'+skipped+'件はそのままにしました）':''));
+  await db.set(updates);Object.assign(cache,updates);select(last);
+  const msg=[added?added+'件を取り込みました':'',replaced?replaced+'件を上書きしました':'',skipped?skipped+'件はそのままにしました':''].filter(Boolean).join('、')+'。';
+  note(msg+(missing.size?'名簿「'+[...missing].join('」「')+'」がこの PC にないため、手動の判定 '+lost+'件は引き継げませんでした。先に名簿を取り込み、記録をもう一度取り込んでください。':''),missing.size?12000:4000);
+};
 function file(kind){
   const src=mode==='net'?'通信の記録':mergeInfo.used?'画面＋通信':'画面記録';
   const rows=exportRows.map((r,i)=>i? [day(s.start),time(s.start),s.title,s.code,src,...r]:['開催日','集計開始','会議名','会議コード','取得元',...r]);
