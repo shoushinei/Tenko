@@ -1,0 +1,63 @@
+# Makes a DRAFT GitHub Release with the distribution ZIP when a version tag (v1.2.3) is pushed.
+# A draft is visible only to people with write access; check it on the Releases page and press "Publish release".
+# For a tag that already exists: Actions tab → release → "Run workflow" and enter the tag (e.g. v0.9.5).
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to release (e.g. v0.9.5)'
+        required: true
+
+permissions:
+  contents: write   # create the draft release and upload the ZIP
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TZ: Asia/Tokyo
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Tag must match the extension version
+        run: |
+          v=$(node -p "require('./extension/manifest.json').version")
+          test "$TAG" = "v$v" || { echo "::error::tag $TAG does not match manifest version $v"; exit 1; }
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium and Japanese fonts
+        run: |
+          npx playwright-core install --with-deps chromium
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build ZIP and release notes
+        run: node scripts/build-zip.cjs --notes
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/Tenko-*.zip --clobber
+          else
+            gh release create "$TAG" dist/Tenko-*.zip --draft --verify-tag \
+              --title "Tenko ${TAG#v}" --notes-file dist/release-notes.md
+          fi

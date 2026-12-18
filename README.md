@@ -74,14 +74,18 @@ npm test
 npm run zip
 ```
 
-`dist/Tenko-v<バージョン>.zip` ができます。ZIP はリポジトリに入れず、GitHub の Releases に添付してください。
+`dist/Tenko-v<バージョン>.zip` ができます（中身は `Tenko/` フォルダーと `はじめに.txt`）。ZIP はリポジトリに入れません。
 
 ## リリースの手順
 
 1. `extension/manifest.json` と `package.json` の `version` を上げます
 2. `CHANGELOG.md`、`extension/はじめに.txt`、`extension/使い方.html` の版数と変更点を更新します
-3. `npm test` が全件成功することを確認します
-4. コミットして `v0.7.0` のようなタグを付け、`npm run zip` の ZIP を Releases に添付します
+3. `npm test` が全件成功することを確認し、コミットします
+4. `v0.9.6` のようなタグを付けて push します（`git tag -a v0.9.6 -m "Tenko 0.9.6"`、`git push origin v0.9.6`）
+5. GitHub Actions の `release` が全テストを実行し、ZIP を添付した**下書き**の Release を作ります。リリースノートは `CHANGELOG.md` のその版の項目と導入・更新の手順です
+6. GitHub の Releases で下書きを確認し、「Publish release」を押します
+
+タグとバージョンが違うと止まります。既にあるタグ（例 `v0.9.5`）の Release を作るときは、Actions の `release` →「Run workflow」でタグを入力します。
 
 ## データの扱い
 
