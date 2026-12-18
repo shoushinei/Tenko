@@ -32,7 +32,7 @@
 <h1 id="title"></h1><p id="meta"></p>
 <div id="stats"></div>
 <div id="warning" hidden></div>
-<label class="check" id="netWrap" hidden><input type="checkbox" id="useNet" checked>通信の記録で補う（画面で確認できなかった参加者も出席に含める）</label>
+<label class="check" id="netWrap" hidden><input type="checkbox" id="useNet" checked>通信の記録を使う（オフにすると画面の記録だけで判定します）</label>
 <div class="tools">
 <div class="tabs"><button id="att" class="tab">参加記録</button><button id="cmp" class="tab">名簿照合</button><button id="netTab" class="tab" hidden>通信の記録</button></div>
 <span class="spacer"></span>
@@ -43,7 +43,7 @@
 <div id="filters"></div>
 </div>
 <div id="table" class="box"></div>
-<p class="note" id="foot"></p><p class="note" id="explain">この端末で Meet の画面と通信から確認した範囲です。「通信のみ」は画面に映らなかったが Meet の通信で参加を確認できた人です。入退室は初回・最終確認時刻です。発言時間は画面表示からの推定です。「—」は情報なし。録音はしません。</p>
+<p class="note" id="foot"></p><p class="note" id="explain">この端末で Meet の通信と画面から確認した範囲です。通信の記録を主に使い、通信で確認できなかった人だけ画面の記録で補います（取得元「画面のみ」）。入退室は通信と画面で最初・最後に確認した時刻です。録音・録画はしません。</p>
 </section>
 </main>
 </div>

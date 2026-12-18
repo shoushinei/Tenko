@@ -82,17 +82,17 @@ function render(){
   text('meta',day(s.start)+'　'+time(s.start)+' 〜 '+(ended?(day(s.start)===day(s.end)?'':day(s.end)+' ')+time(s.end):'現在')+'　　対象時間 '+dur((s.end||s.last)-s.start));
   const n=state=>match?.items.filter(x=>x.state===state).length;
   const stat=g?[['記録した参加者',s.people.length],['名簿の出席',n('出席')+' / '+g.rows.length],['要確認',n('要確認')], [ended?'欠席候補 / 確定':'未参加',ended?n('欠席候補')+' / '+n('欠席'):n('未参加')]]:
-    [['記録した参加者',s.people.length],['参加者欄の最大人数',s.peak||'—'],['複数回参加',s.people.filter(p=>p.spans.length>1).length],['平均滞在時間',s.people.length?dur(s.people.reduce((n,p)=>n+lengthMs(p),0)/s.people.length):'—']];
+    [['記録した参加者',s.people.length],['Meet の表示人数（最大）',s.peak||'—'],['複数回参加',s.people.filter(p=>p.spans.length>1).length],['平均滞在時間',s.people.length?dur(s.people.reduce((n,p)=>n+lengthMs(p),0)/s.people.length):'—']];
   $('stats').replaceChildren(...stat.map(([k,v])=>{const d=el('div',k,'stat');d.append(el('b',v));return d}));
-  const info=mergeInfo,netOk=info.used&&info.devices>0,screenGap=!raw.full||raw.gap||raw.peak>raw.people.length;
+  // Network first (merge.js): the screen record only matters when the network is missing or off.
+  const info=mergeInfo,screenGap=!raw.full||raw.gap||raw.peak>raw.people.length;
   const warn=[
     !s.people.length?'参加者名を取得できていません。Meet の参加者欄を確認してください。欠席は判定できません。':'',
-    s.people.length&&screenGap?(netOk?'画面では参加者欄を十分に確認できなかった時間がありますが、通信の記録で補っています。':
-      '参加者欄を十分に確認できなかった時間があります。記録漏れや滞在時間の誤差にご注意ください。'+(info.used?' 通信の記録もありません。':'')):'',
-    info.added?'画面で確認できなかった '+info.added+'名を通信の記録で補いました（取得元「通信のみ」）。':'',
+    s.people.length&&!info.used&&screenGap?'通信の記録を使っていないため画面の記録だけで判定しています。参加者欄を十分に確認できなかった時間があり、記録漏れや滞在時間の誤差にご注意ください。':'',
+    raw.net&&!info.devices&&raw.people.length&&!settings().noNet?'通信から参加者を受信できませんでした。画面の記録だけで判定しています。':'',
+    info.screenOnly?'通信では確認できなかった '+info.screenOnly+'名を画面の記録で補いました（取得元「画面のみ」）。':'',
     info.sameName?'同じ名前の参加者がいるため、画面と通信の対応を名前だけでは決められませんでした。人数は多い方に合わせています。':'',
-    info.used&&!info.devices&&raw.people.length?'通信から参加者を受信できませんでした。画面の記録だけで判定しています。':'',
-    info.used&&info.failed>5&&info.failed>info.decoded?'通信の解析に失敗が多く、補えていない人がいる可能性があります。':'',
+    info.used&&info.failed>5&&info.failed>info.decoded?'通信の解析に失敗が多く、記録できていない人がいる可能性があります。':'',
   ].filter(Boolean).join(' ');
   $('warning').hidden=!warn;text('warning',warn);
   $('netWrap').hidden=!raw.net;$('useNet').checked=!settings().noNet;
@@ -101,13 +101,13 @@ function render(){
   $('rosterTools').hidden=!cmp;
   if(netMode)renderNet();
   else if(!cmp){
-    const heads=['表示名','取得元','状態','初回確認','最終確認','滞在時間','発言推定','入室回数'];
+    const heads=['表示名','取得元','状態','初回確認','最終確認','滞在時間','入室回数'];
     const rows=s.people.map(p=>{
       const name=el('div',p.name);
       if(p.altNames?.length)name.append(el('small','別の表示名 '+p.altNames.join('、')));
       if(p.spans.length>1)name.append(el('small',period(p)));
       const state=ended?'記録済み':p.visible?'参加中':p.spans.at(-1).closed?'退出':'確認待ち';
-      return [name,el('small',p.src||'画面'),pill(state),time(p.spans[0].start),time(p.spans.at(-1).end),dur(lengthMs(p)),dur(p.talk),p.spans.length];
+      return [name,el('small',p.src||'画面'),pill(state),time(p.spans[0].start),time(p.spans.at(-1).end),dur(lengthMs(p)),p.spans.length];
     });
     table(heads,rows,'参加者の記録がありません');
     exportRows=[[...heads,'入退室の内訳'],...rows.map((r,i)=>[s.people[i].name,r[1].textContent,r[2].textContent,...r.slice(3),period(s.people[i])])];
@@ -124,10 +124,15 @@ function render(){
       if(!cats.includes(filter))filter='全員';
       const subset=k=>list.filter(x=>k==='全員'?!!x.a:x.state===k);
       for(const k of cats)$('filters').append(button((k==='全員'?'名簿全員':k)+' '+subset(k).length,()=>{filter=k;render()},filter===k?'active':''));
+      const unsure=subset('要確認'),plan=firstChoices(unsure);
+      if(filter==='要確認'&&plan.length)$('filters').append(button('この '+plan.length+'名を第一候補で出席にする',async()=>{
+        if(!confirm('次の組み合わせで出席にしますか？\n'+plan.map(([x,,name])=>x.a.name+' → '+name).join('\n')+(plan.length<unsure.length?'\n\n候補が重なる '+(unsure.length-plan.length)+'名はそのままにします。':'')))return;
+        await decide(plan);note(plan.length+'名を出席にしました');
+      },'good'));
       const pending=subset('欠席候補');
       if(ended&&filter==='欠席候補'&&pending.length)$('filters').append(button('この '+pending.length+'名をすべて欠席にする',async()=>{
         if(!confirm('欠席候補の '+pending.length+'名をすべて欠席として確定しますか？\n'+pending.map(x=>x.a.name).join('、')))return;
-        await decide(pending,'absent');note(pending.length+'名を欠席にしました');
+        await decide(pending.map(x=>[x,'absent']));note(pending.length+'名を欠席にしました');
       },'quick'));
       const view=subset(filter);
       const heads=['名簿氏名','Meet 表示名','判定','理由'];
@@ -137,7 +142,7 @@ function render(){
         return [name,x.p?.name||x.choices?.map(c=>c.p.name).join('、')||'—',pill(x.state),reasonOf(x),x.a?rowActions(x):'—'];
       }),'この条件に該当する人はいません');
       exportRows=[[...heads,'取得元','ID','所属','予定名簿'],...view.map(x=>[x.a?.name,x.p?.name,x.state,x.reason,x.p?.src||'',x.a?.num,x.a?.dept,g.name])];
-      text('foot','予定名簿 '+g.rows.length+'名 ＋ 未照合の参加記録 '+match.extra.length+'件。欠席候補は「欠席にする」で欠席に確定できます（「欠席」から取り消し可）。コピーは確定した欠席者のみ、ファイル出力は表示中の行が対象です。');
+      text('foot','予定名簿 '+g.rows.length+'名 ＋ 未照合の参加記録 '+match.extra.length+'件。要確認は「出席：表示名」、欠席候補は「欠席にする」の1クリックで確定できます（「出席」「欠席」から取り消し可）。コピーは確定した欠席者のみ、ファイル出力は表示中の行が対象です。');
     }
   }
   for(const id of ['csv','excel','pdf'])$(id).disabled=exportRows.length<=1;
@@ -178,15 +183,29 @@ function renderNet(){
 // One click from the list: 欠席候補 → 欠席 (and back), without opening the dialog.
 function rowActions(x){
   const box=el('div','','rowActions');
-  if(x.state==='欠席候補')box.append(button('欠席にする',async()=>{await decide([x],'absent');note(x.a.name+' を欠席にしました')},'quick'));
-  if(x.state==='欠席'&&decisions()[x.a.key]==='absent')box.append(button('欠席を取り消す',async()=>{await decide([x]);note(x.a.name+' を欠席候補に戻しました')}));
+  if(x.state==='欠席候補')box.append(button('欠席にする',async()=>{await decide([[x,'absent']]);note(x.a.name+' を欠席にしました')},'quick'));
+  if(x.state==='欠席'&&decisions()[x.a.key]==='absent')box.append(button('欠席を取り消す',async()=>{await decide([[x]]);note(x.a.name+' を欠席候補に戻しました')}));
+  // 要確認: one button per candidate (up to 3) links the roster name to that participant as 出席.
+  if(x.state==='要確認')for(const c of (x.choices||[]).slice(0,3))
+    box.append(button('出席：'+c.p.name,async()=>{await decide([[x,c.p.key]]);note(x.a.name+' を「'+c.p.name+'」で出席にしました')},'good'));
+  if(x.state==='出席'&&decisions()[x.a.key]&&decisions()[x.a.key]!=='absent')box.append(button('紐付けを外す',async()=>{await decide([[x]]);note(x.a.name+' の紐付けを外しました')}));
   box.append(button('判定を修正',()=>review(x)));
   return box;
 }
-async function decide(list,pick){
+// list: [[item, pick]]; pick = participant key, 'absent', or nothing to remove the decision.
+async function decide(list){
   const ch={...decisions()};
-  for(const x of list){if(pick)ch[x.a.key]=pick;else delete ch[x.a.key]}
+  for(const [x,pick] of list){if(pick)ch[x.a.key]=pick;else delete ch[x.a.key]}
   await save({[settingKey()]:{...settings(),group:g.id,[choiceKey()]:ch}});
+}
+// Each 要確認 row's best candidate, skipping a participant another row already took in this batch.
+function firstChoices(items){
+  const taken=new Set(),plan=[];
+  for(const x of items){
+    const c=(x.choices||[]).find(c=>!taken.has(c.p.key));
+    if(c){taken.add(c.p.key);plan.push([x,c.p.key,c.p.name])}
+  }
+  return plan;
 }
 function review(x){
   editing=x.a.key;text('target',x.a.name+' の判定');

@@ -38,7 +38,7 @@ try{
   await a.click('#rosterForm button[type=submit]');
   await a.waitForSelector('#filters button');
   const result=await a.locator('#table').innerText();console.log(result);
-  assert(result.includes('要確認'));assert(result.includes('欠席候補'));assert.equal((result.match(/出席/g)||[]).length,2);
+  assert(result.includes('要確認'));assert(result.includes('欠席候補'));assert.equal(await a.locator('#table .pill',{hasText:/^出席$/}).count(),2);
   await a.setViewportSize({width:1360,height:1080});
   await a.waitForSelector('#toast',{state:'hidden'});
   await a.screenshot({path:path.join(out,'compare.png')});

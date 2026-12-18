@@ -83,13 +83,13 @@ try{
   console.log('PASS realtime: leave, join, gzip, rename, malformed, self, companion',s.net.stats);
   const report=c.waitForEvent('page');await p.click('[aria-label=通話から退出]');
   const a=await report;await a.waitForSelector('#netTab:not([hidden])');
-  // Attendance list = screen ∪ network: two people only the network saw are added, the renamed one is linked.
+  // Network first: everyone the network saw is listed; the renamed one is linked to its screen entry by device ID.
   await a.waitForSelector('#table tbody tr:nth-child(4)');
   let att=await a.locator('#table').innerText();
   assert.equal(await a.locator('#table tbody tr').count(),4,att);
   assert((att.match(/通信のみ/g)||[]).length===2,att);assert((att.match(/画面＋通信/g)||[]).length===2,att);
-  assert(att.includes('鈴木 一郎')&&att.includes('田中 優')&&att.includes('別の表示名 佐藤 花子'),att);
-  assert((await a.locator('#warning').innerText()).includes('2名を通信の記録で補いました'));
+  assert(att.includes('鈴木 一郎')&&att.includes('田中 優')&&att.includes('佐藤 花子')&&att.includes('別の表示名 Sato Hanako'),att);
+  assert(!att.includes('発言推定'),'speaking estimate removed');
   await a.uncheck('#useNet');await a.waitForFunction(()=>document.querySelectorAll('#table tbody tr').length===2);
   assert(!(await a.locator('#table').innerText()).includes('通信のみ'));
   await a.check('#useNet');await a.waitForFunction(()=>document.querySelectorAll('#table tbody tr').length===4);

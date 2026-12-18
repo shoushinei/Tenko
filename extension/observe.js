@@ -59,13 +59,6 @@ function nameOf(el,isRow){
   }
   return '';
 }
-function voiceOf(el){
-  const on='[data-is-speaking="true"],[data-speaking="true"],[aria-label*="is speaking" i],[aria-label*="発言中"],[aria-label*="話しています"]';
-  if(el.matches(on)||el.querySelector(on))return true;
-  const off='[data-is-speaking="false"],[data-speaking="false"]';
-  if(el.matches(off)||el.querySelector(off))return false;
-  return null;
-}
 function readPeople(button) {
   const byId=new Map(), byName=new Map();
   const rows=all(panelSel).filter(el=>visible(el) &&
@@ -79,18 +72,16 @@ function readPeople(button) {
     const id=ident?.dataset.participantId||ident?.dataset.requestedParticipantId;
     const name=nameOf(el,isRow);
     if(!name || /(?:\(presentation\)|（画面共有）|さんのプレゼンテーション|^your presentation$)/i.test(name))return;
-    const voice=voiceOf(el);
     const names=byName.get(name)||[];
     let row=id && byId.get('id:'+id);
     if(!row && !isRow && names.length===1 && (names[0].panel||!id))row=names[0];
     if(row){
-      if(voice===true||row.voice===null)row.voice=voice;
       if(id && row.id.startsWith('name:')){
         byId.delete(row.id);row.id='id:'+id;byId.set(row.id,row);
       }
       return;
     }
-    row={name,voice,id:id?'id:'+id:'name:'+name+':'+names.length,panel:isRow};
+    row={name,id:id?'id:'+id:'name:'+name+':'+names.length,panel:isRow};
     if(isRow)rowCount++;
     names.push(row);byName.set(name,names);byId.set(row.id,row);
   };
@@ -231,7 +222,7 @@ function scan(){
     if(!['aria-pressed','aria-expanded','aria-selected'].some(a=>people.getAttribute(a)==='true'))people.click();
   }
   const stamp=JSON.stringify(data);
-  if(stamp===lastStamp && now-checking<(data.rows.some(r=>r.voice)?950:3000))return;
+  if(stamp===lastStamp && now-checking<3000)return;
   checking=now;lastStamp=stamp;
   const title=document.title.replace(/^Meet\s*[-–]\s*|\s*[-–]\s*Google Meet$/gi,'').trim()||code;
   pending=true;
@@ -258,6 +249,6 @@ document.addEventListener('click',e=>{
 },true);
 window.addEventListener('pagehide',()=>stop('hide'));
 window.addEventListener('pageshow',schedule);
-new MutationObserver(schedule).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-label','data-is-speaking','data-speaking','data-participant-id']});
+new MutationObserver(schedule).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-label','data-participant-id']});
 setInterval(scan,1050);scan();
 })();

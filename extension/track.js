@@ -16,7 +16,7 @@ function ingest(s, m, t) {
         p=peers[0];
     }
     if (!p) {
-      p={key:crypto.randomUUID(),ids:[],name:r.name,spans:[],talk:null};
+      p={key:crypto.randomUUID(),ids:[],name:r.name,spans:[]};
       s.people.push(p);
     }
     if (used.has(p)) continue;
@@ -25,17 +25,12 @@ function ingest(s, m, t) {
     used.add(p);
     let span=p.spans.at(-1);
     if (!span || span.closed) {span={start:t,end:t};p.spans.push(span)}
-    if(r.voice!==null) {
-      p.talk??=0;
-      if(r.voice && p.speaking) p.talk+=Math.min(3500,t-span.end);
-    }
-    p.speaking=r.voice===true;
     span.end=t;
     delete p.missing;
     p.visible=true;
   }
   for(const p of s.people) if(!used.has(p)) {
-    p.speaking=false;p.visible=false;
+    p.visible=false;
     const span=p.spans.at(-1);
     if(span.closed) continue;
     if(m.full) {

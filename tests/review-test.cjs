@@ -1,0 +1,57 @@
+// 要確認: one click per candidate, undo, and 「第一候補で出席にする」 for all of them.
+const {chromium}=require('playwright-core'),path=require('path'),fs=require('fs'),assert=require('node:assert/strict');
+const {dir,exe,out}=require('./env.cjs');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const fake='https://meet.google.com/rev-iew-abc';
+const meet=['王小明','石井健太郎','水野花蓮（ミズノ カレン）','野村美咲'];
+const rows=meet.map((n,i)=>`<div data-participant-id="p${i}" role="listitem"><span class="zWGUib">${n}</span></div>`).join('');
+const scene=`<!doctype html><html lang="ja"><title>Meet - 水曜定例</title><body><div id="call"><button aria-label="通話から退出">退出</button>
+<button aria-label="全員を表示">${meet.length}</button><div role="list" aria-label="通話中">${rows}</div></div>
+<script>document.querySelector('[aria-label=通話から退出]').onclick=()=>document.body.innerHTML='<h1>会議から退出しました</h1>'</script></body></html>`;
+const roster='石井 健太\n野村\n水野花蓮\n欠席 太郎';
+async function profile(run){
+  const c=await chromium.launchPersistentContext('',{executablePath:exe,headless:true,viewport:{width:1300,height:900},locale:'ja-JP',
+    acceptDownloads:true,args:['--disable-extensions-except='+dir,'--load-extension='+dir,'--no-first-run']});
+  const errs=[];
+  try{
+    c.setDefaultTimeout(8000);c.on('page',p=>p.on('pageerror',e=>errs.push(e.message)));
+    await c.route(/^https?:/,r=>r.request().url()===fake?r.fulfill({body:scene,contentType:'text/html; charset=utf-8'}):r.abort());
+    const w=c.serviceWorkers()[0]||await c.waitForEvent('serviceworker');
+    await run(c,w);assert.deepEqual(errs,[]);
+  }finally{await c.close()}
+}
+const counts=async a=>Object.fromEntries((await a.locator('#filters button').allInnerTexts()).map(t=>t.match(/^(.+?) (\d+)$/)).filter(Boolean).map(m=>[m[1],+m[2]]));
+const filter=async(a,k)=>{await a.locator('#filters button',{hasText:new RegExp('^'+k+' \\d')}).click()};
+const row=(a,name)=>a.locator('#table tbody tr').filter({hasText:name});
+async function download(a,click){
+  const [d]=await Promise.all([a.waitForEvent('download'),a.click(click)]);
+  const file=path.join(out,d.suggestedFilename());await d.saveAs(file);return file;
+}
+(async()=>{
+  await profile(async c=>{
+    const p=await c.newPage();await p.goto(fake);await sleep(2000);
+    const report=c.waitForEvent('page');await p.click('[aria-label=通話から退出]');
+    const a=await report;await a.waitForSelector('#table tbody tr:nth-child(4)');
+    assert(!(await a.locator('#table thead').innerText()).includes('発言'),'speaking estimate column removed');
+    await a.click('#manage');await a.fill('#groupName','水曜定例');await a.fill('#rosterText',roster);
+    await a.click('#rosterForm button[type=submit]');await a.waitForSelector('#filters button');
+    assert.deepEqual(await counts(a),{'名簿全員':4,'欠席候補':1,'要確認':2,'出席':1,'欠席':0,'未照合':3});
+    await filter(a,'要確認');await a.screenshot({path:path.join(out,'review-v09.png')});
+    await row(a,'石井 健太').getByRole('button',{name:'出席：石井健太郎'}).click();
+    await a.waitForFunction(()=>document.querySelectorAll('#table tbody tr').length===1);
+    assert.deepEqual(await counts(a),{'名簿全員':4,'欠席候補':1,'要確認':1,'出席':2,'欠席':0,'未照合':2});
+    console.log('PASS one click 要確認 → 出席');
+    await filter(a,'出席');
+    await row(a,'石井 健太').getByRole('button',{name:'紐付けを外す'}).click();
+    await a.waitForFunction(()=>document.querySelectorAll('#table tbody tr').length===1);
+    assert.equal((await counts(a))['要確認'],2);
+    console.log('PASS undo link');
+    await filter(a,'要確認');
+    let asked='';a.once('dialog',d=>{asked=d.message();d.accept()});
+    await a.locator('#filters button',{hasText:'第一候補で出席にする'}).click();
+    await a.waitForFunction(()=>!document.querySelector('#table tbody tr'));
+    assert(asked.includes('石井 健太 → 石井健太郎')&&asked.includes('野村 → 野村美咲'),asked);
+    assert.deepEqual(await counts(a),{'名簿全員':4,'欠席候補':1,'要確認':0,'出席':3,'欠席':0,'未照合':1});
+    console.log('PASS all 要確認 → 出席 with confirmation');
+  });
+})().catch(e=>{console.error(e);process.exitCode=1});
