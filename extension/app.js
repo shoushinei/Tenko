@@ -299,64 +299,99 @@ function countNames(){
 }
 function showNames(rows,added=[]){
   draftRows=rows.map(r=>({...r,aliases:[...(r.aliases||[])]}));addedKeys=new Set(added);
-  $('rosterFind').value='';$('rosterText').value='';
-  $('pasteBox').hidden=!!draftRows.length;
+  $('rosterFind').value='';
   drawRows();
 }
-function drawRows(){
+// The last row is always empty: typing turns it into a person in place (the input is kept, so Japanese
+// input is not interrupted) and a new empty row appears below. Pasting several lines makes several rows.
+function drawRows(focusNew=false){
   const q=squash($('rosterFind').value),box=$('rosterTable');
   const shown=draftRows.map((r,i)=>[r,i]).filter(([r])=>!q||[r.name,...r.aliases].some(v=>squash(v).includes(q)));
   countNames();
-  if(!shown.length){box.replaceChildren(el('div',draftRows.length?'該当する人はいません':'まだ誰もいません。「＋ 1人追加」か「まとめて貼り付け」で追加してください。','empty'));return}
   const t=el('table'),head=t.createTHead().insertRow(),body=t.createTBody();
   for(const h of ['','氏名','別名（Meet の表示名）',''])head.append(el('th',h));
-  for(const [r,i] of shown){
-    const tr=body.insertRow();tr.dataset.key=r.key;if(addedKeys.has(r.key))tr.className='added';
-    tr.insertCell().append(document.createTextNode(i+1));tr.cells[0].className='no';
-    const name=el('input','','name');name.value=r.name;name.maxLength=110;name.setAttribute('aria-label','氏名');
-    name.oninput=()=>{r.name=name.value;countNames()};
-    tr.insertCell().append(name);
-    const cell=el('div','','aliases');
-    for(const a of r.aliases){
-      const chip=el('span','','alias');chip.append(el('span',a));chip.title=a;
-      const x=button('×',()=>{r.aliases=r.aliases.filter(v=>v!==a);drawRows()});x.type='button';x.setAttribute('aria-label',a+' を外す');
-      chip.append(x);cell.append(chip);
-    }
-    const more=el('input','','addAlias');more.placeholder='＋ 別名';more.setAttribute('aria-label',r.name+' の別名を追加');
-    const addAlias=()=>{const v=more.value.trim();if(v&&!r.aliases.includes(v)){r.aliases.push(v);drawRows()}else more.value=''};
-    more.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();addAlias()}};more.onchange=addAlias;
-    cell.append(more);tr.insertCell().append(cell);
-    const del=button('×',()=>{draftRows.splice(draftRows.indexOf(r),1);drawRows()},'del');del.type='button';del.title='この人を名簿から外す';
-    tr.insertCell().append(del);
-  }
+  for(const [r,i] of shown)fillRow(body.insertRow(),r,i);
+  if(!q)blankRow(body);
+  else if(!shown.length){const c=body.insertRow().insertCell();c.colSpan=4;c.className='empty';c.textContent='該当する人はいません'}
   box.replaceChildren(t);
+  if(focusNew)body.querySelector('tr.blank input')?.focus();
 }
-$('rosterFind').oninput=drawRows;
-$('rosterTable').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input.name'))e.preventDefault()});
-click('addRow',()=>{
-  const r={key:crypto.randomUUID(),name:'',kana:'',num:'',dept:'',aliases:[]};
-  draftRows.push(r);addedKeys.add(r.key);$('rosterFind').value='';drawRows();
-  $('rosterTable').querySelector('tr[data-key="'+r.key+'"] input.name')?.focus();
-});
-click('pasteToggle',()=>{$('pasteBox').hidden=!$('pasteBox').hidden;if(!$('pasteBox').hidden)$('rosterText').focus()});
-// Pasted lines, or Excel/TSV with a header (氏名, 別名 …).
+function nameInput(){
+  const name=el('input','','name');name.maxLength=110;name.setAttribute('aria-label','氏名');
+  name.onkeydown=e=>{
+    if(e.key!=='Enter'||e.isComposing)return;
+    e.preventDefault();
+    name.closest('tr').nextElementSibling?.querySelector('input.name')?.focus();
+  };
+  name.onpaste=e=>{
+    const v=e.clipboardData?.getData('text/plain')||'';
+    if(!/[\n\t]/.test(v.trim()))return;
+    e.preventDefault();
+    try{
+      const rows=pastedRows(v);
+      for(const r of rows){draftRows.push(r);addedKeys.add(r.key)}
+      drawRows(true);transferStatus(rows.length+'名を追加しました。「保存して使用」で保存します。');
+    }catch(err){transferStatus(err.message,true)}
+  };
+  return name;
+}
+function fillRow(tr,r,i){
+  tr.className=addedKeys.has(r.key)?'added':'';tr.dataset.key=r.key;
+  tr.insertCell().textContent=i+1;tr.cells[0].className='no';
+  const name=nameInput();name.value=r.name;bindName(name,r);
+  tr.insertCell().append(name);
+  tr.insertCell().append(aliasEditor(r));
+  tr.insertCell().append(removeButton(r));
+}
+function bindName(name,r){name.placeholder='';name.oninput=()=>{r.name=name.value;countNames()}}
+function aliasEditor(r){
+  const cell=el('div','','aliases');
+  for(const a of r.aliases){
+    const chip=el('span','','alias');chip.append(el('span',a));chip.title=a;
+    const x=button('×',()=>{r.aliases=r.aliases.filter(v=>v!==a);drawRows()});x.type='button';x.setAttribute('aria-label',a+' を外す');
+    chip.append(x);cell.append(chip);
+  }
+  const more=el('input','','addAlias');more.placeholder='＋ 別名';more.setAttribute('aria-label',r.name+' の別名を追加');
+  const addAlias=()=>{const v=more.value.trim();if(v&&!r.aliases.includes(v)){r.aliases.push(v);drawRows()}else more.value=''};
+  more.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();addAlias()}};more.onchange=addAlias;
+  cell.append(more);return cell;
+}
+function removeButton(r){
+  const del=button('×',()=>{draftRows.splice(draftRows.indexOf(r),1);drawRows()},'del');del.type='button';del.title='この人を名簿から外す';
+  return del;
+}
+function blankRow(body){
+  const tr=body.insertRow();tr.className='blank';
+  const name=nameInput();name.placeholder=draftRows.length?'＋ 氏名を入力、または貼り付け':'氏名を入力、または名簿を貼り付け（一人一行）';
+  tr.insertCell().textContent='＋';tr.cells[0].className='no';
+  const cell=tr.insertCell();cell.colSpan=3;cell.append(name);
+  // First keystroke: this row becomes the person. Only cells around the input change, so it keeps focus
+  // (and an IME composition in progress).
+  name.oninput=()=>{
+    if(!name.value.trim())return;
+    const r={key:crypto.randomUUID(),name:name.value,kana:'',num:'',dept:'',aliases:[]};
+    draftRows.push(r);addedKeys.add(r.key);
+    tr.className='added';tr.dataset.key=r.key;tr.cells[0].textContent=draftRows.length;
+    cell.colSpan=1;bindName(name,r);
+    tr.insertCell().append(aliasEditor(r));tr.insertCell().append(removeButton(r));
+    blankRow(body);countNames();
+  };
+}
+$('rosterFind').oninput=()=>drawRows();
+// Pasted lines, or Excel/TSV: with a header (氏名, 別名 …), or two columns 氏名 and 別名 without one.
 function pastedRows(value){
   if(!value.trim())return [];
-  if(value.includes('\t')||/^(氏名|名前|姓名|参加者名)\s*,/.test(value))return rosterRows(parseRows(value)).map(r=>({...r,name:checkName(r.name)}));
+  if(value.includes('\t')||/^(氏名|名前|姓名|参加者名)\s*,/.test(value)){
+    const table=parseRows(value).filter(r=>r.some(v=>String(v).trim()));
+    const headed=/^(氏名|名前|姓名|name|full name|参加者名|姓)$/i.test(String(table[0]?.[0]||'').trim());
+    if(!headed&&table.every(r=>r.length<=2))
+      return table.map(r=>newMember(String(r[0]).trim(),String(r[1]||'').split(/[|｜、]/).map(v=>v.trim()).filter(Boolean)));
+    return rosterRows(table).map(r=>({...r,name:checkName(r.name)}));
+  }
   const names=rosterLines(value);
   if(names.length>1&&/^(氏名|姓名|参加者名|名前)$/.test(names[0]))names.shift();
   return names.map(v=>newMember(v));
 }
-function takePasted(){
-  const rows=pastedRows($('rosterText').value);
-  for(const r of rows){draftRows.push(r);addedKeys.add(r.key)}
-  $('rosterText').value='';
-  return rows.length;
-}
-click('pasteAdd',()=>{
-  try{const n=takePasted();if(!n)return transferStatus('貼り付ける氏名がありません。',true);drawRows();transferStatus(n+'名を追加しました。「保存して使用」で保存します。')}
-  catch(err){transferStatus(err.message,true)}
-});
 // A roster name not used yet: base, base (2), base (3) …; except = the roster being edited.
 function freeName(base,except){
   const taken=new Set(groups().filter(r=>r.id!==except).map(r=>r.name));
@@ -378,7 +413,6 @@ function editor(fresh){
 }
 function draft(){
   const name=checkName($('groupName').value.trim()||freeName('予定名簿',$('editGroup').value));
-  takePasted();
   const rows=named().map(r=>({...r,name:checkName(r.name),aliases:[...new Set(r.aliases.map(v=>v.trim()).filter(Boolean))]}));
   if(!rows.length)throw Error('氏名を入力してください。');
   return {name,rows};

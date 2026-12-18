@@ -1,6 +1,6 @@
 // One-click 欠席, and moving a finished meeting to another PC with its roster decisions.
 const {chromium}=require('playwright-core'),path=require('path'),fs=require('fs'),assert=require('node:assert/strict');
-const {dir,exe,out}=require('./env.cjs');
+const {dir,exe,out,pasteRoster}=require('./env.cjs');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const fake='https://meet.google.com/rec-file-abc';
 const meet=['王小明','石井健太郎','水野花蓮（ミズノ カレン）','野村美咲'];
@@ -33,7 +33,7 @@ async function download(a,click){
     const p=await c.newPage();await p.goto(fake);await sleep(2000);
     const report=c.waitForEvent('page');await p.click('[aria-label=通話から退出]');
     const a=await report;await a.waitForSelector('#table tbody tr:nth-child(4)');
-    await a.click('#manage');await a.fill('#groupName','月曜定例');await a.fill('#rosterText',roster);
+    await a.click('#manage');await a.fill('#groupName','月曜定例');await pasteRoster(a,roster);
     await a.click('#rosterForm button[type=submit]');await a.waitForSelector('#filters button');
     assert.deepEqual(await counts(a),{'名簿全員':7,'欠席候補':4,'要確認':0,'出席':3,'欠席':0,'未照合':1});
     // One click: the row leaves 欠席候補 and shows up under 欠席.

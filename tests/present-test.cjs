@@ -1,6 +1,6 @@
 // 「出席者をコピー」: roster attendees in roster order + "計N+M名 …さん" for people not on the roster.
 const {chromium}=require('playwright-core'),path=require('path'),assert=require('node:assert/strict');
-const {dir,exe,out}=require('./env.cjs');
+const {dir,exe,out,pasteRoster}=require('./env.cjs');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const fake='https://meet.google.com/pre-sent-abc';
 const meet=['王小明（オウ ショウメイ）','石井健太郎','CHEN WEI MING (チェン ウェイミン)','水野 花蓮（ミズノ カレン）','野村美咲（ノムラ ミサキ）','青木りこ','スタッフ'];
@@ -19,7 +19,7 @@ try{
   const report=c.waitForEvent('page');await p.click('[aria-label=通話から退出]');
   const a=await report;await a.waitForSelector('#table tbody tr:nth-child(7)');
   await a.click('#manage');await a.fill('#groupName','金曜研修');
-  await a.fill('#rosterText','氏名\t別名\n王 小明\t\n石井 健太郎\t\nWEI MING CHEN\tCHEN WEI MING (チェン ウェイミン)\n水野花蓮\t\n欠席 太郎\t');
+  await pasteRoster(a,'氏名\t別名\n王 小明\t\n石井 健太郎\t\nWEI MING CHEN\tCHEN WEI MING (チェン ウェイミン)\n水野花蓮\t\n欠席 太郎\t');
   await a.click('#rosterForm button[type=submit]');await a.waitForSelector('#filters button');
   await a.waitForSelector('#toast',{state:'hidden'});
   await a.click('#copyPresent');await a.waitForSelector('#presentDialog[open]');

@@ -2,7 +2,7 @@
 // 0.9.3: 未照合 (add to roster, leave out, put back), the absence card, a default roster name.
 // 0.9.4: to-do colours, the checking order and 「未照合の確認を完了」.
 const {chromium}=require('playwright-core'),path=require('path'),fs=require('fs'),assert=require('node:assert/strict');
-const {dir,exe,out}=require('./env.cjs');
+const {dir,exe,out,pasteRoster}=require('./env.cjs');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const fake='https://meet.google.com/rev-iew-abc';
 const meet=['王小明','石井健太郎','水野花蓮（ミズノ カレン）','野村美咲'];
@@ -35,7 +35,7 @@ async function download(a,click){
     const report=c.waitForEvent('page');await p.click('[aria-label=通話から退出]');
     const a=await report;await a.waitForSelector('#table tbody tr:nth-child(4)');
     assert(!(await a.locator('#table thead').innerText()).includes('発言'),'speaking estimate column removed');
-    await a.click('#manage');await a.fill('#groupName','水曜定例');await a.fill('#rosterText',roster);
+    await a.click('#manage');await a.fill('#groupName','水曜定例');await pasteRoster(a,roster);
     await a.click('#rosterForm button[type=submit]');await a.waitForSelector('#filters button');
     assert.deepEqual(await counts(a),{'名簿全員':4,'欠席候補':1,'要確認':2,'出席':1,'欠席':0,'未照合':3});
     // 0.9.4: categories still to check are coloured, the first one is opened, and a line says what is left.
@@ -103,7 +103,7 @@ async function download(a,click){
     // 0.9.3: a new roster gets a default name, so it can be saved without typing one.
     await a.click('#manage');await a.selectOption('#editGroup','');
     assert.equal(await a.inputValue('#groupName'),'予定名簿');
-    await a.fill('#groupName','');await a.fill('#rosterText','森川拓');
+    await a.fill('#groupName','');await a.locator('#rosterTable tr.blank input.name').fill('森川拓');
     await a.click('#rosterForm button[type=submit]');await a.waitForSelector('#editor',{state:'hidden'});
     await a.click('#manage');await a.selectOption('#editGroup','');
     assert.equal(await a.inputValue('#groupName'),'予定名簿 (2)');

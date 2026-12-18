@@ -54,11 +54,7 @@
 <label>名簿を選択<select id="editGroup"></select></label>
 <label>名簿名<input id="groupName" placeholder="空欄なら「予定名簿」" maxlength="80"></label>
 </div>
-<div class="line rosterBar"><input id="rosterFind" type="search" placeholder="氏名・別名で探す" aria-label="名簿内を検索"><span id="rosterCount" class="pill good" aria-live="polite">0名</span><span class="spacer"></span><button type="button" id="addRow">＋ 1人追加</button><button type="button" id="pasteToggle">まとめて貼り付け</button></div>
-<div id="pasteBox" hidden>
-<textarea id="rosterText" rows="6" placeholder="山田 太郎&#10;佐藤 花子" spellcheck="false" aria-label="まとめて貼り付ける氏名"></textarea>
-<div class="line"><p class="note">一人一行。Excel から「氏名」「別名」の列を見出しごと貼り付けても構いません。</p><span class="spacer"></span><button type="button" id="pasteAdd">名簿に追加</button></div>
-</div>
+<div class="line rosterBar"><input id="rosterFind" type="search" placeholder="氏名・別名で探す" aria-label="名簿内を検索"><span id="rosterCount" class="pill good" aria-live="polite">0名</span><span class="spacer"></span><span class="note">Excel の「氏名」「別名」の列もそのまま貼り付けられます</span></div>
 <div id="rosterTable"></div>
 <div class="transfer">
 <div class="line">

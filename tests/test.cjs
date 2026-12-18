@@ -1,5 +1,5 @@
 const {chromium}=require('playwright-core'),path=require('path'),assert=require('node:assert/strict'),fs=require('fs');
-const {dir,exe,out}=require('./env.cjs');
+const {dir,exe,out,pasteRoster}=require('./env.cjs');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const fake='https://meet.google.com/abc-defg-hij';
 const scene='<!doctype html><html lang="ja"><title>Meet - 週次研修</title><body><button id="start">今すぐ参加</button><div id="call" hidden><button aria-label="通話から退出">退出</button><button aria-label="全員を表示" id="panel">3</button><div id="list" hidden role="list" aria-label="通話中"><div data-participant-id="a" role="listitem"><span class="zWGUib">山田　太郎（やまだ たろう）</span></div><div data-participant-id="b" role="listitem"><span class="zWGUib">佐藤 花子</span></div><div data-participant-id="c" role="listitem"><span class="zWGUib">髙橋一郎</span></div></div><div data-participant-id="a" data-is-speaking="true"><span class="dwSJ2e">山田　太郎（やまだ たろう）</span></div></div><script>document.querySelector("#start").onclick=()=>{document.querySelector("#call").hidden=false;document.querySelector("#start").hidden=true};document.querySelector("#panel").onclick=()=>document.querySelector("#list").hidden=false;document.querySelector("[aria-label=通話から退出]").onclick=()=>document.body.innerHTML="<h1>会議から退出しました</h1><button>再参加</button>"</script></body></html>';
@@ -34,7 +34,7 @@ try{
   assert(a.url().includes(state.id));console.log('PASS auto summary',await a.locator('#table').innerText());
   await a.screenshot({path:path.join(out,'record.png')});
   await a.click('#manage');await a.fill('#groupName','12月 研修メンバー');
-  await a.fill('#rosterText','氏名\tふりがな\t別名\tID\t所属\n山田太郎\tやまだたろう\t\t001\t東京\n佐藤花子\t\t\t002\t神戸\n高橋一郎\t\t\t003\t横浜\n伊藤結衣\t\t\t004\t東京');
+  await pasteRoster(a,'氏名\tふりがな\t別名\tID\t所属\n山田太郎\tやまだたろう\t\t001\t東京\n佐藤花子\t\t\t002\t神戸\n高橋一郎\t\t\t003\t横浜\n伊藤結衣\t\t\t004\t東京');
   await a.click('#rosterForm button[type=submit]');
   await a.waitForSelector('#filters button');
   // 0.9.4: the first category still to check opens first; look at the whole roster here.

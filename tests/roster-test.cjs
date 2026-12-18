@@ -1,5 +1,5 @@
 const {chromium}=require('playwright-core'),path=require('path'),assert=require('node:assert/strict'),fs=require('fs');
-const {dir,exe,out}=require('./env.cjs');
+const {dir,exe,out,pasteRoster}=require('./env.cjs');
 const errs=[],names=['山本 真央','佐々木　健','MAYA CHEN','高橋 玲','田中 翔','佐藤 結衣','伊藤 明','鈴木 葵'];
 const flat=names.join('\n'),title='プロジェクト定例会';
 async function profile(run){
@@ -23,22 +23,23 @@ async function importFile(p,file){
   const [picker]=await Promise.all([p.waitForEvent('filechooser'),p.click('#importRoster')]);
   await picker.setFiles(file);
 }
-const tableNames=p=>p.$$eval('#rosterTable input.name',els=>els.map(e=>e.value));
+const tableNames=p=>p.$$eval('#rosterTable tr:not(.blank) input.name',els=>els.map(e=>e.value));
 const rowOf=async(p,name)=>{const i=(await tableNames(p)).indexOf(name);assert(i>=0,name);return p.locator('#rosterTable tbody tr').nth(i)};
 const stored=p=>p.evaluate(async()=>Object.values((await chrome.storage.local.get('groups')).groups));
 (async()=>{
   let jsonFile,txtFile;
   await profile(async p=>{
-    // New roster: the paste box is open; Excel columns 氏名・別名 (others ignored on screen, kept in data).
-    await p.click('#manage');assert(await p.isVisible('#pasteBox'));
+    // New roster: one blank row; pasting Excel columns 氏名・別名 (others hidden on screen, kept in data) makes rows.
+    await p.click('#manage');assert.equal(await p.locator('#rosterTable tbody tr').count(),1);
+    assert.equal(await p.getAttribute('#rosterTable tr.blank input.name','placeholder'),'氏名を入力、または名簿を貼り付け（一人一行）');
+    await p.locator('#editor').screenshot({path:path.join(out,'roster-new.png')});
     await p.fill('#groupName',title);
-    await p.fill('#rosterText','氏名\tふりがな\t別名\tID\t所属\n'+names.map((n,i)=>[n,i===0?'やまもとまお':'',i===0?'Mao Y.':'','id-'+i,'東京'].join('\t')).join('\n'));
-    await p.click('#pasteAdd');
+    await pasteRoster(p,'氏名\tふりがな\t別名\tID\t所属\n'+names.map((n,i)=>[n,i===0?'やまもとまお':'',i===0?'Mao Y.':'','id-'+i,'東京'].join('\t')).join('\n'));
     assert.deepEqual(await tableNames(p),names);assert.equal(await p.innerText('#rosterCount'),'8名');
     assert.equal(await (await rowOf(p,names[0])).locator('.alias span').innerText(),'Mao Y.');
     assert.deepEqual(await p.$$eval('#rosterTable th',t=>t.map(e=>e.textContent)),['','氏名','別名（Meet の表示名）','']);
     await saveGroup(p);await p.reload();await p.waitForSelector('#welcome');
-    await p.click('#manage');assert.deepEqual(await tableNames(p),names);assert(!(await p.isVisible('#pasteBox')));
+    await p.click('#manage');assert.deepEqual(await tableNames(p),names);assert.equal(await p.locator('#rosterTable tr.blank').count(),1);
     assert.equal(await p.innerText('#rosterCount'),'8名');
     await p.locator('#editor').screenshot({path:path.join(out,'roster.png')});
     jsonFile=await exportFile(p,'json');txtFile=await exportFile(p,'txt');
@@ -49,11 +50,15 @@ const stored=p=>p.evaluate(async()=>Object.values((await chrome.storage.local.ge
     console.log('PASS table view, paste with columns, aliases, transfer data, TXT');
     // Edit in place: search, add a person, add and remove 別名, remove a person.
     const key0=(await stored(p))[0].rows[0].key;
-    await p.fill('#rosterFind','佐々');assert.deepEqual(await tableNames(p),['佐々木　健']);
+    await p.fill('#rosterFind','佐々');assert.deepEqual(await tableNames(p),['佐々木　健'],'no blank row while searching');
     await (await rowOf(p,'佐々木　健')).locator('input.addAlias').fill('Ken S.');await p.keyboard.press('Enter');
     await p.fill('#rosterFind','');
     await (await rowOf(p,'MAYA CHEN')).locator('button.del').click();
-    await p.click('#addRow');await p.keyboard.type('Doe, Alex');
+    // Typing in the blank row makes a person and a new blank row; the field keeps focus while typing.
+    await p.click('#rosterTable tr.blank input.name');await p.keyboard.type('Doe, Alex');
+    assert.equal(await p.evaluate(()=>document.activeElement.value),'Doe, Alex');
+    assert.equal(await p.locator('#rosterTable tr.blank').count(),1);
+    await p.keyboard.press('Enter');assert(await p.evaluate(()=>document.activeElement.closest('tr').classList.contains('blank')),'Enter goes to the next row');
     await (await rowOf(p,names[0])).locator('.alias button').click();
     await (await rowOf(p,names[0])).locator('input.addAlias').fill('まお');await p.keyboard.press('Enter');
     assert.equal(await p.innerText('#rosterCount'),'8名');
@@ -64,6 +69,13 @@ const stored=p=>p.evaluate(async()=>Object.values((await chrome.storage.local.ge
     assert.equal(first.key,key0);assert.equal(first.num,'id-0');assert.equal(first.dept,'東京');assert.deepEqual(first.aliases,['まお']);
     assert.deepEqual(g.rows[1].aliases,['Ken S.']);
     console.log('PASS edit in place keeps keys and hidden data');
+    // Two Excel columns without a header: 氏名 and 別名.
+    await p.click('#manage');await p.selectOption('#editGroup','');
+    await pasteRoster(p,'森川 拓\tTaku M.\n水野 花蓮\t\n');
+    assert.deepEqual(await tableNames(p),['森川 拓','水野 花蓮']);assert.equal(await p.innerText('#rosterCount'),'2名');
+    assert.equal(await (await rowOf(p,'森川 拓')).locator('.alias span').innerText(),'Taku M.');
+    await p.click('#editor [data-close]');
+    console.log('PASS paste two columns without a header');
   });
   await profile(async p=>{
     await p.click('#manage');assert.deepEqual(await tableNames(p),[]);

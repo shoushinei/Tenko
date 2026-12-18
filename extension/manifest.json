@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Tenko ｜ Meet の点呼・出欠",
-  "version": "0.9.5",
+  "version": "0.9.6",
   "icons": {
     "16": "icon16.png",
     "32": "icon32.png",
@@ -52,6 +52,6 @@
       "run_at": "document_idle"
     }
   ],
-  "version_name": "0.9.5",
+  "version_name": "0.9.6",
   "short_name": "Tenko"
 }
