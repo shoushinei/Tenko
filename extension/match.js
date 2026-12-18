@@ -11,19 +11,19 @@ function splitName(s){
 function relation(a,b){
   const x=splitName(a.name),y=splitName(b.name);
   const reading=kana(a.kana)||x.reading;
-  if(reading && y.reading && reading!==y.reading && x.base===y.base)return [1,'読みが異なります'];
-  if(x.base===y.base)return [2,a.name===b.name?'氏名一致':'空白・読みなどを調整'];
-  if((a.aliases||[]).some(v=>clean(v)===clean(b.name)))return [2,'登録済みの別名'];
-  if(reading && (reading===kana(y.base)||reading===y.reading))return [1,'読み一致'];
-  if(x.base===y.base.replace(/\s*\(.*\)$/,'') || y.base.includes(x.base) && x.base.length>=2)return [1,'注記・所属の可能性'];
+  if(reading && y.reading && reading!==y.reading && x.base===y.base)return [1,'同じ漢字で読みが違う'];
+  if(x.base===y.base)return [2,a.name===b.name?'氏名一致':'氏名一致（空白などの違い）'];
+  if((a.aliases||[]).some(v=>clean(v)===clean(b.name)))return [2,'覚えた別名と一致'];
+  if(reading && (reading===kana(y.base)||reading===y.reading))return [1,'読みが一致'];
+  if(x.base===y.base.replace(/\s*\(.*\)$/,'') || y.base.includes(x.base) && x.base.length>=2)return [1,'名前の一部が一致'];
   // "MING HAO LIN" ⇔ "LIN MING HAO" or "LINMINGHAO" (roster written without a space).
   // Also with the surname moved from one end to the other ("WEI MING CHEN" ⇔ "CHEN WEI MING").
   const words=b.name.trim().split(/\s+/),flat=v=>clean(v).replace(/\s/g,'');
   const orders=words.length>1?[[...words].reverse(),[words.at(-1),...words.slice(0,-1)],[...words.slice(1),words[0]]]:[];
-  if(orders.some(o=>flat(o.join(' '))===flat(x.base)))return [1,'姓名の順番'];
+  if(orders.some(o=>flat(o.join(' '))===flat(x.base)))return [1,'姓と名の順番が違う'];
   const alt=s=>s.replace(/髙/g,'高').replace(/[邊邉]/g,'辺').replace(/﨑/g,'崎').replace(/齋/g,'斎').replace(/齊/g,'斉');
-  if(alt(x.base)===alt(y.base))return [1,'異体字の可能性'];
-  if(x.base.length>=3 && x.base.length===y.base.length && Array.from(x.base).filter((c,i)=>c!==y.base[i]).length===1)return [1,'1文字違い'];
+  if(alt(x.base)===alt(y.base))return [1,'旧字体などの違い'];
+  if(x.base.length>=3 && x.base.length===y.base.length && Array.from(x.base).filter((c,i)=>c!==y.base[i]).length===1)return [1,'1文字だけ違う'];
   return [0,''];
 }
 // Try the screen name first, then any other name Meet used for the same device (merge.js altNames).

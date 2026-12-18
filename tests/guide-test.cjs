@@ -16,8 +16,8 @@ const errors=[];
      await new Promise(r=>setTimeout(r,100));
    }
    assert(guide,'install help did not open, tabs = '+c.pages().map(p=>p.url()).join(', '));
-   await guide.waitForSelector('#mode');assert((await guide.innerText('#mode')).includes('画面＋通信'));
-   console.log('PASS first-time auto open and screen+network mode');
+   await guide.waitForSelector('#mode');assert(/^Tenko [\d.]+ を導入済み$/.test(await guide.innerText('#mode')));
+   console.log('PASS first-time auto open and installed version');
    await guide.screenshot({path:path.join(out,'first-guide.png')});
    await guide.click('nav a[href="#methods"]');
    await guide.screenshot({path:path.join(out,'methods-guide.png')});

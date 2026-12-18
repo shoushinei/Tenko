@@ -82,7 +82,10 @@ try{
   assert(!JSON.stringify(s.net).includes('lh3'),'avatar URLs are not stored');
   console.log('PASS realtime: leave, join, gzip, rename, malformed, self, companion',s.net.stats);
   const report=c.waitForEvent('page');await p.click('[aria-label=通話から退出]');
-  const a=await report;await a.waitForSelector('#netTab:not([hidden])');
+  const a=await report;await a.waitForSelector('#detail');
+  // 取得元 and the 通信の記録 tab are for checking how a record was made: hidden until 詳細を表示.
+  assert(await a.locator('#netTab').isHidden());assert(!(await a.locator('#table').innerText()).includes('通信のみ'));
+  await a.click('#detail');await a.waitForSelector('#netTab:not([hidden])');
   // Network first: everyone the network saw is listed; the renamed one is linked to its screen entry by device ID.
   await a.waitForSelector('#table tbody tr:nth-child(4)');
   let att=await a.locator('#table').innerText();

@@ -62,7 +62,7 @@ try{
   await b.click('#cmp');await b.locator('#filters button',{hasText:/^名簿全員/}).click();
   await b.waitForSelector('#filters button.active:text-matches("^名簿全員")');
   console.log('PASS tab closed + alias',await b.locator('#table').innerText());
-  assert((await b.locator('#table').innerText()).includes('登録済みの別名'));
+  assert((await b.locator('#table').innerText()).includes('覚えた別名と一致'));
   assert.equal((await get()).length,3);
   assert.deepEqual(errs,[]);
 }finally{await c.close()}

@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id),db=chrome.storage.local;
-let cache={},chosen='',mode='att',filter=null,s,raw,mergeInfo,g,match,exportRows=[],editing,toastTimer;
+let cache={},chosen='',mode='att',modeFor=null,filter=null,detail=localStorage.getItem('tenko:detail')==='1',s,raw,mergeInfo,g,match,exportRows=[],editing,toastTimer;
 const text=(id,v)=>$(id).textContent=v;
 const click=(id,fn)=>$(id).onclick=fn;
 function el(tag,v,cls){
@@ -32,7 +32,7 @@ function note(msg,ms=3500){
 }
 async function save(values){await db.set(values);Object.assign(cache,values);render()}
 function select(id){
-  chosen=id;mode='att';filter=null;
+  chosen=id;modeFor=null;filter=null;
   history.replaceState(null,'','#'+id);
   render();
 }
@@ -75,15 +75,26 @@ function render(){
   s={...raw,people:merged.people};mergeInfo=merged.info;
   g=cache.groups?.[groupId()];
   match=g?compare(s,g,decisions()):null;
-  if(mode==='net'&&!s.net)mode='att';
+  // A meeting opens on 名簿照合 when it has a roster (that is what it is for), otherwise on 参加記録.
+  if(modeFor!==chosen){modeFor=chosen;mode=g?'cmp':'att'}
+  if(mode==='net'&&(!s.net||!detail))mode='att';
   const ended=!!s.end, cmp=mode==='cmp', netMode=mode==='net';
   $('remove').hidden=!ended;$('exportMeeting').hidden=!ended;$('save').hidden=ended;
   text('title',s.title);text('eyebrow',(ended?'記録済み　/　'+s.reason:'● 記録中')+'　 ·　'+s.code);
   text('meta',day(s.start)+'　'+time(s.start)+' 〜 '+(ended?(day(s.start)===day(s.end)?'':day(s.end)+' ')+time(s.end):'現在')+'　　対象時間 '+dur((s.end||s.last)-s.start));
   const n=state=>match?.items.filter(x=>x.state===state).length;
-  const stat=g?[['記録した参加者',s.people.length],['名簿の出席',n('出席')+' / '+g.rows.length],['要確認',n('要確認')], ended?['欠席（確定）',n('欠席')+'名',n('欠席候補')?'ほかに欠席候補 '+n('欠席候補')+'名（未確定）':'未確定の欠席候補なし']:['未参加',n('未参加')]]:
-    [['記録した参加者',s.people.length],['Meet の表示人数（最大）',s.peak||'—'],['複数回参加',s.people.filter(p=>p.spans.length>1).length],['平均滞在時間',s.people.length?dur(s.people.reduce((n,p)=>n+lengthMs(p),0)/s.people.length):'—']];
-  $('stats').replaceChildren(...stat.map(([k,v,sub])=>{const d=el('div',k,'stat');d.append(el('b',v));if(sub)d.append(el('small',sub));return d}));
+  // Cards double as shortcuts: each opens the list it counts.
+  const go=(m,f)=>()=>{mode=m;filter=f;render()};
+  const stat=g?[['記録した参加者',s.people.length,'参加記録を見る',go('att')],['名簿の出席',n('出席')+' / '+g.rows.length,'',go('cmp','出席')],
+    ['要確認',n('要確認'),n('要確認')?'確認する':'',go('cmp','要確認'),n('要確認')?'todo':''],
+    ended?['欠席（確定）',n('欠席')+'名',n('欠席候補')?'ほかに欠席候補 '+n('欠席候補')+'名（未確定）':'未確定の欠席候補なし',go('cmp',n('欠席候補')?'欠席候補':'欠席'),n('欠席候補')?'todo bad':'']:['未参加',n('未参加'),'',go('cmp','未参加')]]:
+    [['記録した参加者',s.people.length,'',go('att')],['Meet の表示人数（最大）',s.peak||'—'],
+     ['名簿照合','未設定','名簿を登録すると欠席者がわかります',()=>editor(true),'setup']];
+  $('stats').style.setProperty('--n',stat.length);
+  $('stats').replaceChildren(...stat.map(([k,v,sub,act,cls])=>{
+    const d=el(act?'button':'div',k,'stat'+(cls?' '+cls:''));if(act){d.type='button';d.onclick=act}
+    d.append(el('b',v));if(sub)d.append(el('small',sub));return d;
+  }));
   // Network first (merge.js): the screen record only matters when the network is missing or off.
   const info=mergeInfo,screenGap=!raw.full||raw.gap||raw.peak>raw.people.length;
   const warn=[
@@ -96,7 +107,7 @@ function render(){
   ].filter(Boolean).join(' ');
   $('warning').hidden=!warn;text('warning',warn);
   $('att').classList.toggle('active',!cmp&&!netMode);$('cmp').classList.toggle('active',cmp);
-  $('netTab').hidden=!s.net;$('netTab').classList.toggle('active',netMode);
+  $('netTab').hidden=!s.net||!detail;text('detail',detail?'詳細を隠す':'詳細を表示');$('detail').setAttribute('aria-pressed',detail);$('netTab').classList.toggle('active',netMode);
   $('rosterTools').hidden=!cmp;
   if(netMode)renderNet();
   else if(!cmp){
@@ -108,15 +119,20 @@ function render(){
       const state=ended?'記録済み':p.visible?'参加中':p.spans.at(-1).closed?'退出':'確認待ち';
       return [name,el('small',p.src||'画面'),pill(state),time(p.spans[0].start),time(p.spans.at(-1).end),dur(lengthMs(p)),p.spans.length];
     });
-    table(heads,rows,'参加者の記録がありません');
+    // 取得元 (screen / network) is for checking how a record was made: shown with 詳細を表示, always exported.
+    const cut=r=>detail?r:r.filter((_,i)=>i!==1);
+    table(cut(heads),rows.map(cut),'参加者の記録がありません');
     exportRows=[[...heads,'入退室の内訳'],...rows.map((r,i)=>[s.people[i].name,r[1].textContent,r[2].textContent,...r.slice(3),period(s.people[i])])];
     text('foot',g?'予定名簿「'+g.name+'」と照合中。「名簿照合」で欠席候補を確認できます。':'「名簿照合」で予定名簿を選択すると、欠席候補を確認できます。');
   }else{
     options($('which'),'予定名簿を選択',g?.id);$('filters').replaceChildren();
     $('copy').disabled=!n('欠席');$('copyPresent').disabled=!g;
+    // A greyed-out button says why, in a line under it.
+    const why=!g?'':!ended?'欠席者は会議が終わってから確定します。':n('欠席')?'':n('欠席候補')?'欠席者をコピーするには、まず欠席候補を確認して欠席を確定してください。':'欠席者はいません。';
+    $('copy').title=why;text('copyWhy',why);$('copyWhy').hidden=!why;
     exportRows=[];
     if(!g){
-      table([],[],'「＋ 名簿」から氏名を貼り付けるか、登録済みの予定名簿を選んでください。');text('foot','');
+      table([],[],'「＋ 名簿」から氏名を貼り付けるか、登録済みの予定名簿を選んでください。');text('foot','');text('flow','');
     }else{
       // Participants no roster row took: 未照合, or 除外 once left out (also left out of 出席者をコピー).
       const omit=omitted(),self=selfKeys(),seen=new Set(settings().seenExtra||[]);
@@ -163,7 +179,7 @@ function render(){
   }
   for(const id of ['csv','excel','pdf'])$(id).disabled=exportRows.length<=1;
 }
-const reasonOf=x=>x.reason+(x.p?.src==='通信のみ'?'（通信のみで確認）':'');
+const reasonOf=x=>x.reason+(detail&&x.p?.src==='通信のみ'?'（通信のみで確認）':'');
 // The network record on its own, next to the screen record, to check how the two line up.
 const squash=v=>String(v||'').normalize('NFKC').replace(/\s+/g,'').toLowerCase();
 function netLink(d){
@@ -294,30 +310,57 @@ function transferStatus(msg='',invalid=false){
   text('importStatus',msg);
 }
 const named=()=>draftRows.filter(r=>r.name.trim());
-function countNames(){
-  text('rosterCount',named().length+'名');$('exportRoster').disabled=!named().length;
+function countNames(extra=0){
+  const n=named().length+extra;
+  text('rosterCount',n+'名');
+  $('rosterBar').hidden=!n;$('exportMenu').hidden=!n;$('rosterFind').hidden=named().length<10;$('aliasHint').hidden=!draftRows.length;
 }
 function showNames(rows,added=[]){
   draftRows=rows.map(r=>({...r,aliases:[...(r.aliases||[])]}));addedKeys=new Set(added);
   $('rosterFind').value='';
   drawRows();
 }
-// The last row is always empty: typing turns it into a person in place (the input is kept, so Japanese
-// input is not interrupted) and a new empty row appears below. Pasting several lines makes several rows.
+// Empty roster: one large box to paste or type the names into (one per line). A paste turns it into the list;
+// typed names stay in the box (counted as you type) until 保存. Not on blur: the layout would jump under the click. Otherwise a plain list: the last row is always empty for one more person, and
+// 別名 (optional) shows as small tags, with 「＋ 別名」 and 「×」 only on the row being pointed at.
 function drawRows(focusNew=false){
-  const q=squash($('rosterFind').value),box=$('rosterTable');
+  const box=$('rosterTable');
+  if(!draftRows.length){
+    const area=el('textarea');area.id='rosterPaste';area.rows=6;area.spellcheck=false;
+    area.placeholder='ここに氏名を貼り付けるか、入力してください（一人一行）\n山田 太郎\n佐藤 花子\nExcel の「氏名」「別名」の列もそのまま貼り付けられます';
+    area.setAttribute('aria-label','名簿の氏名（一人一行）');
+    area.oninput=()=>countNames(rosterLines(area.value).length);
+    area.onpaste=e=>{
+      const v=e.clipboardData?.getData('text/plain')||'';if(!v.trim())return;
+      e.preventDefault();takeArea(area.value+(area.value.trim()?'\n':'')+v,true);
+    };
+    box.className='pasteMode';box.replaceChildren(area);countNames();
+    if(focusNew)area.focus();
+    return;
+  }
+  box.className='';
+  const q=squash($('rosterFind').value);
   const shown=draftRows.map((r,i)=>[r,i]).filter(([r])=>!q||[r.name,...r.aliases].some(v=>squash(v).includes(q)));
   countNames();
-  const t=el('table'),head=t.createTHead().insertRow(),body=t.createTBody();
-  for(const h of ['','氏名','別名（Meet の表示名）',''])head.append(el('th',h));
+  const t=el('table'),body=t.createTBody();
   for(const [r,i] of shown)fillRow(body.insertRow(),r,i);
   if(!q)blankRow(body);
-  else if(!shown.length){const c=body.insertRow().insertCell();c.colSpan=4;c.className='empty';c.textContent='該当する人はいません'}
+  else if(!shown.length){const c=body.insertRow().insertCell();c.colSpan=3;c.className='none';c.textContent='該当する人はいません'}
   box.replaceChildren(t);
   if(focusNew)body.querySelector('tr.blank input')?.focus();
 }
+function takeArea(value,focus=false){
+  try{
+    const rows=pastedRows(value);
+    for(const r of rows){draftRows.push(r);addedKeys.add(r.key)}
+    drawRows(focus);
+    if(rows.length)transferStatus(rows.length+'名を入れました。確認して「保存して使用」を押してください。');
+  }catch(err){transferStatus(err.message,true)}
+}
 function nameInput(){
   const name=el('input','','name');name.maxLength=110;name.setAttribute('aria-label','氏名');
+  const fit=()=>name.size=Math.max(10,Math.min(40,[...name.value].length+3));
+  name.addEventListener('input',fit);setTimeout(fit);
   name.onkeydown=e=>{
     if(e.key!=='Enter'||e.isComposing)return;
     e.preventDefault();
@@ -330,7 +373,7 @@ function nameInput(){
     try{
       const rows=pastedRows(v);
       for(const r of rows){draftRows.push(r);addedKeys.add(r.key)}
-      drawRows(true);transferStatus(rows.length+'名を追加しました。「保存して使用」で保存します。');
+      drawRows(true);transferStatus(rows.length+'名を入れました。確認して「保存して使用」を押してください。');
     }catch(err){transferStatus(err.message,true)}
   };
   return name;
@@ -339,32 +382,38 @@ function fillRow(tr,r,i){
   tr.className=addedKeys.has(r.key)?'added':'';tr.dataset.key=r.key;
   tr.insertCell().textContent=i+1;tr.cells[0].className='no';
   const name=nameInput();name.value=r.name;bindName(name,r);
-  tr.insertCell().append(name);
-  tr.insertCell().append(aliasEditor(r));
-  tr.insertCell().append(removeButton(r));
+  const cell=tr.insertCell(),line=el('div','','who');line.append(name,aliasTags(r));cell.append(line);
+  tr.insertCell().append(rowTools(r,line));tr.cells[2].className='act';
 }
 function bindName(name,r){name.placeholder='';name.oninput=()=>{r.name=name.value;countNames()}}
-function aliasEditor(r){
-  const cell=el('div','','aliases');
+function aliasTags(r){
+  const tags=el('span','','aliases');
   for(const a of r.aliases){
-    const chip=el('span','','alias');chip.append(el('span',a));chip.title=a;
-    const x=button('×',()=>{r.aliases=r.aliases.filter(v=>v!==a);drawRows()});x.type='button';x.setAttribute('aria-label',a+' を外す');
-    chip.append(x);cell.append(chip);
+    const chip=el('span','','alias');chip.append(el('span',a));chip.title='別名：'+a;
+    const x=button('×',()=>{r.aliases=r.aliases.filter(v=>v!==a);drawRows()});x.type='button';x.setAttribute('aria-label','別名 '+a+' を外す');
+    chip.append(x);tags.append(chip);
   }
-  const more=el('input','','addAlias');more.placeholder='＋ 別名';more.setAttribute('aria-label',r.name+' の別名を追加');
-  const addAlias=()=>{const v=more.value.trim();if(v&&!r.aliases.includes(v)){r.aliases.push(v);drawRows()}else more.value=''};
-  more.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();addAlias()}};more.onchange=addAlias;
-  cell.append(more);return cell;
+  return tags;
 }
-function removeButton(r){
+// 「＋ 別名」 opens a small field in place; Enter adds, Esc or leaving it empty closes it.
+function rowTools(r,line){
+  const box=el('span','','rowTools');
+  const add=button('＋ 別名',()=>{
+    if(line.querySelector('input.addAlias'))return line.querySelector('input.addAlias').focus();
+    const more=el('input','','addAlias');more.placeholder='Meet の表示名';more.setAttribute('aria-label',r.name+' の別名');
+    const done=()=>{const v=more.value.trim();if(v&&!r.aliases.includes(v))r.aliases.push(v);drawRows()};
+    more.onkeydown=e=>{if(e.isComposing)return;if(e.key==='Enter'){e.preventDefault();done()}if(e.key==='Escape'){e.preventDefault();e.stopPropagation();more.value='';done()}};
+    more.onblur=done;line.append(more);more.focus();
+  },'plain');add.type='button';add.className='plain addAliasBtn';
   const del=button('×',()=>{draftRows.splice(draftRows.indexOf(r),1);drawRows()},'del');del.type='button';del.title='この人を名簿から外す';
-  return del;
+  del.setAttribute('aria-label',r.name+' を名簿から外す');
+  box.append(add,del);return box;
 }
 function blankRow(body){
   const tr=body.insertRow();tr.className='blank';
-  const name=nameInput();name.placeholder=draftRows.length?'＋ 氏名を入力、または貼り付け':'氏名を入力、または名簿を貼り付け（一人一行）';
-  tr.insertCell().textContent='＋';tr.cells[0].className='no';
-  const cell=tr.insertCell();cell.colSpan=3;cell.append(name);
+  const name=nameInput();name.placeholder='氏名を追加…';
+  tr.insertCell().className='no';
+  const cell=tr.insertCell(),line=el('div','','who');cell.colSpan=2;line.append(name);cell.append(line);
   // First keystroke: this row becomes the person. Only cells around the input change, so it keeps focus
   // (and an IME composition in progress).
   name.oninput=()=>{
@@ -372,8 +421,8 @@ function blankRow(body){
     const r={key:crypto.randomUUID(),name:name.value,kana:'',num:'',dept:'',aliases:[]};
     draftRows.push(r);addedKeys.add(r.key);
     tr.className='added';tr.dataset.key=r.key;tr.cells[0].textContent=draftRows.length;
-    cell.colSpan=1;bindName(name,r);
-    tr.insertCell().append(aliasEditor(r));tr.insertCell().append(removeButton(r));
+    cell.colSpan=1;bindName(name,r);line.append(aliasTags(r));
+    tr.insertCell().append(rowTools(r,line));tr.cells[2].className='act';
     blankRow(body);countNames();
   };
 }
@@ -413,24 +462,21 @@ function editor(fresh){
 }
 function draft(){
   const name=checkName($('groupName').value.trim()||freeName('予定名簿',$('editGroup').value));
+  const area=$('rosterPaste');if(area?.value.trim())for(const r of pastedRows(area.value)){draftRows.push(r);addedKeys.add(r.key)}
   const rows=named().map(r=>({...r,name:checkName(r.name),aliases:[...new Set(r.aliases.map(v=>v.trim()).filter(Boolean))]}));
   if(!rows.length)throw Error('氏名を入力してください。');
   return {name,rows};
 }
 $('editGroup').onchange=fill;
-$('rosterFormat').onchange=()=>{
-  text('transferHelp',$('rosterFormat').value==='json'?
-    '別の端末に移すときは、名簿名・氏名・別名を含む JSON を取り込んでください。編集中の名簿で取り込むと、違いを確認して更新します。':
-    '氏名を一人一行のテキストで保存します。ファイル名が取り込み時の名簿名になります。');
-};
-$('rosterFormat').onchange();
-click('exportRoster',()=>{
+function exportDraft(format){
+  $('exportMenu').open=false;
   try{
     const {name,rows}=draft();
-    downloadRoster(name,rows,$('rosterFormat').value);
+    downloadRoster(name,rows,format);
     transferStatus(rows.length+'名のダウンロードを開始しました。');
   }catch(err){transferStatus(err.message,true)}
-});
+}
+click('exportRoster',()=>exportDraft('json'));click('exportNames',()=>exportDraft('txt'));
 click('importRoster',()=>$('upload').click());
 // Into an existing roster: same names keep their row (key, 別名; the file's 別名 are added), new names are added,
 // names missing from the file are removed. Into 「＋ 新規作成」: a new roster.
@@ -600,6 +646,9 @@ function file(kind){
 }
 click('csv',()=>file('csv'));click('excel',()=>file('xlsx'));click('pdf',()=>window.print());
 click('att',()=>{mode='att';render()});
+// Small menus (… and 書き出す) close after a choice or a click elsewhere.
+document.addEventListener('click',e=>{for(const m of document.querySelectorAll('details.menu[open]'))if(!m.contains(e.target)||e.target.closest('.menuList button'))m.open=false});
+click('detail',()=>{detail=!detail;localStorage.setItem('tenko:detail',detail?'1':'0');render()});
 click('netTab',()=>{mode='net';render()});click('cmp',()=>{mode='cmp';filter=null;render()});
 click('manage',()=>editor(false));click('newRoster',()=>editor(true));click('startRoster',()=>editor(true));
 $('find').oninput=nav;

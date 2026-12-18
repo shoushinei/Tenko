@@ -4,7 +4,7 @@ if(inside){
   document.documentElement.classList.add('inside');
   const manifest=chrome.runtime.getManifest();
   document.getElementById('version').textContent=manifest.version;
-  document.getElementById('mode').textContent='現在の設定　画面＋通信（どちらかで確認できれば出席）';
+  document.getElementById('mode').textContent='Tenko '+manifest.version+' を導入済み';
 }
 const links=Array.from(document.querySelectorAll('nav a'));
 const anchors=links.map(a=>document.getElementById(a.hash.slice(1)));

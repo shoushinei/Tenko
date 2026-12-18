@@ -15,8 +15,8 @@ async function profile(run){
 }
 const saveGroup=async p=>{await p.click('#rosterForm button[type=submit]');await p.waitForSelector('#editor',{state:'hidden'})};
 const exportFile=async(p,kind)=>{
-  await p.selectOption('#rosterFormat',kind);
-  const [obj]=await Promise.all([p.waitForEvent('download'),p.click('#exportRoster')]);
+  await p.click('#exportMenu summary');
+  const [obj]=await Promise.all([p.waitForEvent('download'),p.click(kind==='json'?'#exportRoster':'#exportNames')]);
   const file=path.join(out,obj.suggestedFilename());await obj.saveAs(file);return file;
 };
 async function importFile(p,file){
@@ -29,15 +29,20 @@ const stored=p=>p.evaluate(async()=>Object.values((await chrome.storage.local.ge
 (async()=>{
   let jsonFile,txtFile;
   await profile(async p=>{
-    // New roster: one blank row; pasting Excel columns 氏名・別名 (others hidden on screen, kept in data) makes rows.
-    await p.click('#manage');assert.equal(await p.locator('#rosterTable tbody tr').count(),1);
-    assert.equal(await p.getAttribute('#rosterTable tr.blank input.name','placeholder'),'氏名を入力、または名簿を貼り付け（一人一行）');
+    // New roster: one big box, no search, no count; pasting Excel columns 氏名・別名 (others hidden on screen,
+    // kept in data) turns it into the list.
+    await p.click('#manage');assert(await p.isVisible('#rosterPaste'));
+    assert(!(await p.isVisible('#rosterBar')),'nothing to search or count yet');assert(!(await p.isVisible('#aliasHint')));
+    await p.fill('#rosterPaste','山田 太郎\n佐藤 花子');assert.equal(await p.innerText('#rosterCount'),'2名','count while typing');
+    await p.fill('#rosterPaste','');
     await p.locator('#editor').screenshot({path:path.join(out,'roster-new.png')});
     await p.fill('#groupName',title);
     await pasteRoster(p,'氏名\tふりがな\t別名\tID\t所属\n'+names.map((n,i)=>[n,i===0?'やまもとまお':'',i===0?'Mao Y.':'','id-'+i,'東京'].join('\t')).join('\n'));
     assert.deepEqual(await tableNames(p),names);assert.equal(await p.innerText('#rosterCount'),'8名');
     assert.equal(await (await rowOf(p,names[0])).locator('.alias span').innerText(),'Mao Y.');
-    assert.deepEqual(await p.$$eval('#rosterTable th',t=>t.map(e=>e.textContent)),['','氏名','別名（Meet の表示名）','']);
+    assert.equal(await p.locator('#rosterTable th').count(),0,'no column headings');
+    assert(!(await p.isVisible('#rosterFind')),'search only from 10 names');assert(await p.isVisible('#aliasHint'));
+    assert.equal(await p.getAttribute('#rosterTable tr.blank input.name','placeholder'),'氏名を追加…');
     await saveGroup(p);await p.reload();await p.waitForSelector('#welcome');
     await p.click('#manage');assert.deepEqual(await tableNames(p),names);assert.equal(await p.locator('#rosterTable tr.blank').count(),1);
     assert.equal(await p.innerText('#rosterCount'),'8名');
@@ -50,17 +55,21 @@ const stored=p=>p.evaluate(async()=>Object.values((await chrome.storage.local.ge
     console.log('PASS table view, paste with columns, aliases, transfer data, TXT');
     // Edit in place: search, add a person, add and remove 別名, remove a person.
     const key0=(await stored(p))[0].rows[0].key;
-    await p.fill('#rosterFind','佐々');assert.deepEqual(await tableNames(p),['佐々木　健'],'no blank row while searching');
-    await (await rowOf(p,'佐々木　健')).locator('input.addAlias').fill('Ken S.');await p.keyboard.press('Enter');
-    await p.fill('#rosterFind','');
-    await (await rowOf(p,'MAYA CHEN')).locator('button.del').click();
+    // The search box shows from 10 names; this roster has 8, so set it directly.
+    const find=v=>p.evaluate(v=>{const f=document.querySelector('#rosterFind');f.value=v;f.dispatchEvent(new Event('input'))},v);
+    await find('佐々');assert.deepEqual(await tableNames(p),['佐々木　健'],'no blank row while searching');
+    await (await rowOf(p,'佐々木　健')).hover();await (await rowOf(p,'佐々木　健')).getByRole('button',{name:'＋ 別名'}).click();
+    await p.keyboard.type('Ken S.');await p.keyboard.press('Enter');
+    await find('');
+    await (await rowOf(p,'MAYA CHEN')).hover();await (await rowOf(p,'MAYA CHEN')).locator('button.del').click();
     // Typing in the blank row makes a person and a new blank row; the field keeps focus while typing.
     await p.click('#rosterTable tr.blank input.name');await p.keyboard.type('Doe, Alex');
     assert.equal(await p.evaluate(()=>document.activeElement.value),'Doe, Alex');
     assert.equal(await p.locator('#rosterTable tr.blank').count(),1);
     await p.keyboard.press('Enter');assert(await p.evaluate(()=>document.activeElement.closest('tr').classList.contains('blank')),'Enter goes to the next row');
     await (await rowOf(p,names[0])).locator('.alias button').click();
-    await (await rowOf(p,names[0])).locator('input.addAlias').fill('まお');await p.keyboard.press('Enter');
+    await (await rowOf(p,names[0])).hover();await (await rowOf(p,names[0])).getByRole('button',{name:'＋ 別名'}).click();
+    await p.keyboard.type('まお');await p.keyboard.press('Enter');
     assert.equal(await p.innerText('#rosterCount'),'8名');
     p.once('dialog',d=>d.accept());await saveGroup(p);
     const [g]=await stored(p);

@@ -64,8 +64,8 @@ async function download(a,click){
     assert.equal(data.type,'Tenko.meetings');assert.equal(data.meetings[0].roster,'月曜定例');
     assert.deepEqual(data.meetings[0].choices.map(c=>[c.name,c.n,c.pick]).sort(),[['佐藤 翼',1,'absent'],['欠席 太郎',0,'absent'],['欠席 花子',0,'absent']]);
     assert(!('tab' in data.meetings[0].meeting),'tab id is not exported');
-    const all=JSON.parse(fs.readFileSync(await download(a,'#exportAll'),'utf8'));assert.equal(all.meetings.length,1);
-    await a.click('#manage');await a.selectOption('#rosterFormat','json');
+    const all=JSON.parse(fs.readFileSync((await a.click('#historyTools summary'),await download(a,'#exportAll')),'utf8'));assert.equal(all.meetings.length,1);
+    await a.click('#manage');await a.click('#exportMenu summary');
     rosterFile=await download(a,'#exportRoster');
     console.log('PASS export',path.basename(meetingFile));
   });
@@ -76,17 +76,19 @@ async function download(a,click){
     const [r]=await Promise.all([a.waitForEvent('filechooser'),a.click('#importRoster')]);await r.setFiles(rosterFile);
     await a.waitForFunction(()=>document.querySelector('#rosterCount').textContent==='7名');
     await a.click('#rosterForm button[type=submit]');await a.waitForSelector('#editor',{state:'hidden'});
-    const [m]=await Promise.all([a.waitForEvent('filechooser'),a.click('#importMeetings')]);await m.setFiles(meetingFile);
+    const [m]=await Promise.all([a.waitForEvent('filechooser'),a.click('#historyTools summary').then(()=>a.click('#importMeetings'))]);await m.setFiles(meetingFile);
     await a.waitForSelector('#report:not([hidden])');
     assert.equal(await a.innerText('#title'),'月曜定例');
     assert.match(await a.innerText('#toast'),/1件を取り込みました/);
-    assert.equal(await a.locator('#table tbody tr').count(),4);
+    // With a roster, a meeting opens on 名簿照合 (0.9.7); 参加記録 is one click away.
+    assert(await a.locator('#cmp.active').count(),'opens on 名簿照合');
+    await a.click('#att');assert.equal(await a.locator('#table tbody tr').count(),4);
     await a.click('#cmp');await a.waitForSelector('#filters button');
     assert.deepEqual(await counts(a),{'名簿全員':7,'欠席候補':1,'要確認':0,'出席':3,'欠席':3,'未照合':1});
     await filter(a,'欠席候補');assert.equal(await row(a,'佐藤 翼').count(),1);
     console.log('PASS import on another PC keeps decisions');
     a.once('dialog',d=>d.dismiss());
-    const [again]=await Promise.all([a.waitForEvent('filechooser'),a.click('#importMeetings')]);await again.setFiles(meetingFile);
+    const [again]=await Promise.all([a.waitForEvent('filechooser'),a.click('#historyTools summary').then(()=>a.click('#importMeetings'))]);await again.setFiles(meetingFile);
     await a.waitForFunction(()=>document.querySelector('#toast').textContent.includes('そのままにしました'));
     assert.equal(await a.locator('.history').count(),1);
     console.log('PASS re-import asks before overwriting');

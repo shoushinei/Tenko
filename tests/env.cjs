@@ -17,12 +17,13 @@ function findChrome(){
   if(fs.existsSync(pw))return pw;
   throw Error('Chromium が見つかりません。npx playwright-core install chromium を実行してください');
 }
-// Pastes text into the roster editor's blank last row, as Ctrl+V does (several lines become several rows).
+// Pastes text into the roster editor as Ctrl+V does: into the big box of an empty roster, otherwise into the
+// blank last row (several lines become several rows).
 async function pasteRoster(page,text){
-  await page.waitForSelector('#rosterTable tr.blank input.name');
+  await page.waitForSelector('#rosterPaste, #rosterTable tr.blank input.name');
   await page.evaluate(t=>{
     const d=new DataTransfer();d.setData('text/plain',t);
-    document.querySelector('#rosterTable tr.blank input.name').dispatchEvent(new ClipboardEvent('paste',{clipboardData:d,bubbles:true,cancelable:true}));
+    document.querySelector('#rosterPaste, #rosterTable tr.blank input.name').dispatchEvent(new ClipboardEvent('paste',{clipboardData:d,bubbles:true,cancelable:true}));
   },text);
 }
 module.exports={dir,out,exe:findChrome(),pasteRoster};

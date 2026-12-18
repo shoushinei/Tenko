@@ -103,7 +103,7 @@ async function download(a,click){
     // 0.9.3: a new roster gets a default name, so it can be saved without typing one.
     await a.click('#manage');await a.selectOption('#editGroup','');
     assert.equal(await a.inputValue('#groupName'),'予定名簿');
-    await a.fill('#groupName','');await a.locator('#rosterTable tr.blank input.name').fill('森川拓');
+    await a.fill('#groupName','');await a.fill('#rosterPaste','森川拓');
     await a.click('#rosterForm button[type=submit]');await a.waitForSelector('#editor',{state:'hidden'});
     await a.click('#manage');await a.selectOption('#editGroup','');
     assert.equal(await a.inputValue('#groupName'),'予定名簿 (2)');
