@@ -13,6 +13,7 @@ const iconSel='i,svg,[class*="material-icons"],[class*="material-symbols"],[clas
 const iconWord=/^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/;
 const endedLabel=/^rejoin\b|^return to home screen|^もう一度参加|^再参加|^ホーム画面に戻る|^再度参加/i;
 const idSel='[data-participant-id],[data-requested-participant-id]';
+const overflowTile=/(?:^|\n)\s*(?:他\s*[0-9０-９]+\s*人|(?:and\s+)?[0-9]+\s+(?:more|others?))\s*(?:\n|$)/i;
 const panelSel='[role="listitem"],[role="treeitem"],[data-participant-id][role="button"]';
 const userPanel='[aria-label*="Participants" i],[aria-label="People" i],[aria-label*="参加者"],[aria-label*="ユーザー"],[aria-label*="In call" i],[aria-label*="通話中"],[aria-label*="Contributors" i],.GvcuGe';
 const displaySel=['[data-participant-name]','[data-self-name]','[data-display-name]','.zWGUib','.dwSJ2e','.XEazBc','[jsname="xvfV4b"]','.KcIKyf','.notranslate','[dir="auto"]'];
@@ -43,6 +44,8 @@ function nameOf(el,isRow){
     const found=el.matches(q)?[el]:Array.from(el.querySelectorAll(q));
     for(const x of found){
       if(x.closest(iconSel))continue;
+      // Tiles: only a name that is on screen. A reused tile can keep a hidden label of someone else.
+      if(!isRow&&x!==el&&!visible(x))continue;
       const v=trimName(x.dataset.participantName||x.dataset.selfName||x.dataset.displayName||textOf(x));
       if(valid(v))return v;
     }
@@ -68,6 +71,8 @@ function readPeople(button) {
   let rowCount=0;
   const add=(el,isRow)=>{
     if(!visible(el)||el.closest('[data-is-presentation="true"],[data-presentation-id]'))return;
+    // The "他 16 人 / 16 others" tile carries one hidden participant's ID but shows nobody's name.
+    if(!isRow&&overflowTile.test(el.innerText||''))return;
     const ident=el.matches(idSel)?el:el.querySelector(idSel)||el.closest(idSel);
     const id=ident?.dataset.participantId||ident?.dataset.requestedParticipantId;
     const name=nameOf(el,isRow);

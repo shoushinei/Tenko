@@ -6,6 +6,14 @@
 // in one source is covered by the other. Without network data the screen record is used as before.
 const squashName=v=>String(v||'').normalize('NFKC').replace(/\s+/g,'').toLowerCase();
 const JOIN_GAP=8000;
+// Same person by name: equal after removing spaces/width differences, or one contains the other (a
+// reading in brackets, a "(you)" suffix). Used to check that a screen name fits the network name of the
+// device whose ID it carries.
+const stripSelf=v=>String(v||'').replace(/\s*[（(](?:you|自分|あなた)[）)]\s*$/i,'');
+function sameName(a,b){
+  const x=squashName(stripSelf(a)),y=squashName(stripSelf(b));
+  return !!x&&!!y&&(x===y||(x.length>=2&&y.includes(x))||(y.length>=2&&x.includes(y)));
+}
 function netSpans(d,s){
   const spans=[];let open=null;
   for(const [state,t] of d.events||[]){
@@ -60,23 +68,32 @@ function mergePeople(s,useNet=true){
   const devices=Object.values(s.net?.devices||{});
   const main=devices.filter(d=>!d.primary&&d.name);
   const info={net:!!s.net,devices:main.length,companions:devices.length-main.length,byId:0,byName:0,netOnly:0,screenOnly:0,
-    sameName:0,rejoins:0,used:useNet&&!!s.net&&main.length>0,failed:s.net?.stats?.failed||0,decoded:s.net?.stats?.decoded||0};
+    sameName:0,rejoins:0,misread:0,used:useNet&&!!s.net&&main.length>0,failed:s.net?.stats?.failed||0,decoded:s.net?.stats?.decoded||0};
   if(!info.used)return {people:screen.map(p=>({...p,src:'画面'})),info};
   const persons=netPersons(main,s),claimed=new Map();
   info.rejoins=persons.reduce((n,o)=>n+o.devices.length-1,0);
-  for(const o of persons)for(const d of o.devices)for(const p of screen)
-    if(!claimed.has(p)&&(p.ids||[]).includes('id:'+d.id)){claimed.set(p,o);info.byId++}
+  // By device ID, but only when the names fit. The screen reader can attach one person's name to another
+  // person's tile (a reused tile, the "他 N 人" tile); the network name is authoritative, so a screen entry
+  // whose ID belongs to someone with a different name is a misreading and is left out entirely.
+  const misread=new Set();
+  for(const o of persons)for(const d of o.devices)for(const p of screen){
+    if(claimed.has(p)||misread.has(p)||!(p.ids||[]).includes('id:'+d.id))continue;
+    const names=o.devices.flatMap(x=>[x.name,...(x.names||[])]);
+    if(names.some(v=>sameName(v,p.name))){claimed.set(p,o);info.byId++}
+    else misread.add(p);
+  }
+  info.misread=misread.size;
   // By name only when exactly one network person carries that name. With several, the screen entries are
   // assumed to be among them, and only a surplus (more on screen than on the network) is added.
   const ambiguous=new Map();
   for(const p of screen){
-    if(claimed.has(p))continue;
+    if(claimed.has(p)||misread.has(p))continue;
     const n=squashName(p.name);
     const hits=persons.filter(o=>o.devices.some(d=>squashName(d.name)===n||(d.names||[]).some(v=>squashName(v)===n)));
     if(hits.length===1){claimed.set(p,hits[0]);info.byName++}
     else if(hits.length>1)ambiguous.set(n,{hits,list:[...(ambiguous.get(n)?.list||[]),p]});
   }
-  const extra=screen.filter(p=>!claimed.has(p)&&!ambiguous.has(squashName(p.name)));
+  const extra=screen.filter(p=>!claimed.has(p)&&!misread.has(p)&&!ambiguous.has(squashName(p.name)));
   for(const {hits,list} of ambiguous.values()){
     info.sameName++;
     const taken=new Set(claimed.values()),free=hits.filter(o=>!taken.has(o)).length;
@@ -99,4 +116,4 @@ function mergePeople(s,useNet=true){
   people.sort((a,b)=>a.spans[0].start-b.spans[0].start);
   return {people,info};
 }
-if(typeof module!=='undefined')module.exports={mergePeople,squashName,netSpans,unionSpans,netPersons};
+if(typeof module!=='undefined')module.exports={mergePeople,squashName,sameName,netSpans,unionSpans,netPersons};

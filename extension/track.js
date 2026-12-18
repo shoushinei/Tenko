@@ -21,7 +21,12 @@ function ingest(s, m, t) {
     }
     if (used.has(p)) continue;
     if(!p.ids.includes(r.id)) p.ids.push(r.id);
-    if(!/^(あなた|自分|you)$/i.test(r.name)) p.name=r.name;
+    // A known ID under another name: rename only after the same new name is read 4 times in a row, so one
+    // misread tile (someone else's label) cannot rename a person.
+    if(!/^(あなた|自分|you)$/i.test(r.name) && r.name!==p.name){
+      if(p.renameTo===r.name)p.renameSeen=(p.renameSeen||0)+1;else{p.renameTo=r.name;p.renameSeen=1}
+      if(p.renameSeen>=4||p.ids.every(k=>k.startsWith('name:'))){p.name=r.name;delete p.renameTo;delete p.renameSeen}
+    }else{delete p.renameTo;delete p.renameSeen}
     used.add(p);
     let span=p.spans.at(-1);
     if (!span || span.closed) {span={start:t,end:t};p.spans.push(span)}

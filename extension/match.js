@@ -16,7 +16,11 @@ function relation(a,b){
   if((a.aliases||[]).some(v=>clean(v)===clean(b.name)))return [2,'登録済みの別名'];
   if(reading && (reading===kana(y.base)||reading===y.reading))return [1,'読み一致'];
   if(x.base===y.base.replace(/\s*\(.*\)$/,'') || y.base.includes(x.base) && x.base.length>=2)return [1,'注記・所属の可能性'];
-  if(clean(b.name.trim().split(/\s+/).reverse().join(' '))===x.base)return [1,'姓名の順番'];
+  // "MING HAO LIN" ⇔ "LIN MING HAO" or "LINMINGHAO" (roster written without a space).
+  // Also with the surname moved from one end to the other ("WEI MING CHEN" ⇔ "CHEN WEI MING").
+  const words=b.name.trim().split(/\s+/),flat=v=>clean(v).replace(/\s/g,'');
+  const orders=words.length>1?[[...words].reverse(),[words.at(-1),...words.slice(0,-1)],[...words.slice(1),words[0]]]:[];
+  if(orders.some(o=>flat(o.join(' '))===flat(x.base)))return [1,'姓名の順番'];
   const alt=s=>s.replace(/髙/g,'高').replace(/[邊邉]/g,'辺').replace(/﨑/g,'崎').replace(/齋/g,'斎').replace(/齊/g,'斉');
   if(alt(x.base)===alt(y.base))return [1,'異体字の可能性'];
   if(x.base.length>=3 && x.base.length===y.base.length && Array.from(x.base).filter((c,i)=>c!==y.base[i]).length===1)return [1,'1文字違い'];

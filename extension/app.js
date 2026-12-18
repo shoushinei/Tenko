@@ -152,8 +152,11 @@ const reasonOf=x=>x.reason+(x.p?.src==='通信のみ'?'（通信のみで確認�
 const squash=v=>String(v||'').normalize('NFKC').replace(/\s+/g,'').toLowerCase();
 function netLink(d){
   const byId=raw.people.find(p=>p.ids.includes('id:'+d.id));
-  if(byId)return {p:byId,how:'ID 一致'};
-  const same=raw.people.filter(p=>squash(p.name)===squash(d.name));
+  const names=[d.name,...(d.names||[])];
+  if(byId&&names.some(v=>sameName(v,byId.name)))return {p:byId,how:'ID 一致'};
+  // The screen gave this device's ID to someone else's name (merge.js leaves that entry out).
+  const same=raw.people.filter(p=>names.some(v=>sameName(v,p.name)));
+  if(byId)return same.length===1?{p:same[0],how:'名前一致（画面の読み違いあり）'}:{how:'画面の読み違い'};
   return same.length===1?{p:same[0],how:'名前一致'}:same.length>1?{how:'同名が複数'}:{how:'画面記録なし'};
 }
 function renderNet(){

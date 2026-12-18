@@ -16,8 +16,8 @@ t('no network record: screen list as before',()=>{
   const {people,info}=mergePeople(rec([person('水野花蓮','a')],null));
   assert.equal(people.length,1);assert.equal(people[0].src,'画面');assert.equal(info.used,false);
 });
-t('same device ID: one person, network name first',()=>{
-  const {people,info}=mergePeople(rec([person('Hanaka','a')],[dev('a','水野花蓮')]));
+t('same device ID (renamed during the call): one person, network name first',()=>{
+  const {people,info}=mergePeople(rec([person('Hanaka','a')],[dev('a','水野花蓮',{names:['Hanaka']})]));
   assert.equal(people.length,1);assert.equal(people[0].src,'画面＋通信');assert.equal(info.byId,1);
   assert.equal(people[0].name,'水野花蓮');assert.deepEqual(people[0].altNames,['Hanaka']);
   assert.equal(people[0].key,'k:Hanaka:a','screen key kept so manual decisions still apply');
@@ -81,8 +81,38 @@ t('roster: network-only person counts as present',()=>{
   assert.deepEqual(m.items.map(x=>x.state),['出席','出席','欠席候補']);
 });
 t('roster: the screen name is tried when the network name does not match',()=>{
-  const s=rec([person('水野花蓮','a')],[dev('a','Hanaka')]);
+  const s=rec([person('水野花蓮','a')],[dev('a','Hanaka',{names:['水野花蓮']})]);
   const m=ctx.compare({...s,people:mergePeople(s).people},{rows:[{key:'r1',name:'水野花蓮'}]});
   assert.equal(m.items[0].state,'出席');assert.match(m.items[0].reason,/別の表示名/);
+});
+// Real meeting, 2026-12-18 (names changed): the screen record held one person twice, once under her own
+// device ID and once under another participant's ID. The roster then matched the wrong person.
+t('screen name under someone else\'s device ID is ignored, not trusted',()=>{
+  const s=rec([person('水野花蓮（ミズノ カレン）','a',0,30),person('水野花蓮（ミズノ カレン）','b',10,30)],[dev('a','水野花蓮（ミズノ カレン）'),dev('b','MING HAO LIN')]);
+  const {people,info}=mergePeople(s);
+  assert.equal(info.misread,1);assert.equal(people.length,2);
+  const ming=people.find(p=>p.name==='MING HAO LIN');assert.equal(ming.src,'通信のみ');assert.deepEqual(ming.altNames,[]);
+  const her=people.find(p=>p.name.startsWith('水野'));assert.deepEqual(her.altNames,[]);
+  const m=ctx.compare({...s,people},{rows:[{key:'r1',name:'水野花蓮'},{key:'r2',name:'LINMINGHAO'}]});
+  assert.equal(m.items[0].state,'出席');assert.equal(m.items[0].p,her);
+  assert.equal(m.items[1].state,'要確認');assert.deepEqual(m.items[1].choices.map(c=>c.p.name),['MING HAO LIN']);
+});
+t('roster: reversed names, with or without a space',()=>{
+  const rel=(a,b)=>ctx.compare({end:1,people:[{key:'p',name:b,spans:[]}]},{rows:[{key:'r',name:a}]}).items[0];
+  for(const [a,b] of [['LINMINGHAO','MING HAO LIN'],['LIN MING HAO','MING HAO LIN'],['WEI MING CHEN','CHEN WEI MING'],['山田 太郎','太郎 山田']])
+    assert.equal(rel(a,b).state,'要確認',a+' / '+b);
+  assert.equal(rel('LINMINGHAO','水野花蓮').state,'欠席候補');
+});
+// Screen record: one misread sample must not rename a person (track.js).
+t('a single misread name does not rename a known participant',()=>{
+  const c2={crypto:{randomUUID:()=>Math.random().toString(36).slice(2)}};vm.createContext(c2);
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../extension/track.js'),'utf8')+';this.ingest=ingest',c2);
+  const s={people:[],last:T0};let t1=T0;
+  const sample=name=>{t1+=1000;c2.ingest(s,{rows:[{id:'id:a',name}],full:true,expected:1},t1)};
+  for(let i=0;i<3;i++)sample('水野花蓮');
+  sample('森川拓');assert.equal(s.people[0].name,'水野花蓮');
+  sample('水野花蓮');for(let i=0;i<3;i++)sample('森川拓');assert.equal(s.people[0].name,'水野花蓮');
+  sample('森川拓');assert.equal(s.people[0].name,'森川拓','a real rename is taken after 4 readings in a row');
+  assert.equal(s.people.length,1);
 });
 console.log(n+' merge tests passed');

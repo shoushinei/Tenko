@@ -11,7 +11,7 @@ const scene=`<!doctype html><html lang="ja"><title>Meet - tst-tile-abc</title><b
 <div id="call"><button aria-label="通話から退出"><i class="google-symbols notranslate">call_end</i></button>
 <button aria-label="マイクをオフにする">mic</button>
 <div id="grid">${tile('d1',names[0],'keep_outline')}${tile('d2',names[1],'frame_person')}${tile('d3',names[2],'keep_outline')}
-<div class="tile" data-participant-id="d9"><div class="notranslate">他 4 人</div></div></div>
+<div class="tile" data-participant-id="d9"><div class="name" style="display:none"><span class="notranslate">${names[2]}</span></div><div class="notranslate">他 4 人</div></div></div>
 <aside id="panel" hidden data-panel-id="1" aria-label="ユーザー一覧"><div role="list">${row('d1',names[0])}${row('d2',names[1])}${row('d3',names[2])}${row('d4','小川ひなた')}</div></aside></div>
 <script>
 document.querySelector('[aria-label=通話から退出]').onclick=()=>document.body.innerHTML='<h1>通話から退出しました</h1><button>再参加</button>';
@@ -27,7 +27,8 @@ try{
   const sw=c.serviceWorkers()[0]||await c.waitForEvent('serviceworker');
   const get=()=>sw.evaluate(async()=>Object.entries(await chrome.storage.local.get(null)).filter(([k])=>k.startsWith('meet:')).map(([,s])=>s));
   const p=await c.newPage();await p.goto(fake);await sleep(2200);
-  // 1. Panel closed: names come from tiles only, icon text and the "他 4 人" tile are ignored.
+  // 1. Panel closed: names come from tiles only, icon text and the "他 4 人" tile are ignored, even when that
+  //    tile still holds a hidden label of someone else (seen in a real meeting: one name under two IDs).
   let rec=(await get())[0];
   assert.deepEqual(rec.people.map(x=>x.name),names);assert(!rec.full);
   console.log('PASS tile names without panel',rec.people.map(x=>x.name));
