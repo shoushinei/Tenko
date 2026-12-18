@@ -14,7 +14,8 @@ function flush(){
   if(!events.length&&!stats.msgs&&!stats.syncs&&!Object.keys(stats.channels).length)return;
   const m={type:'net',code:code(),events,stats};
   events=[];stats=fresh();
-  chrome.runtime.sendMessage(m).catch(()=>{});
+  // Throws instead of rejecting once the extension was reloaded (this tab then keeps an old copy).
+  try{chrome.runtime.sendMessage(m).catch(()=>{})}catch{}
 }
 const later=()=>{if(!timer)timer=setTimeout(flush,1000)};
 function bytesOf(s){

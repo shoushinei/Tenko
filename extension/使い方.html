@@ -31,7 +31,7 @@
     <a href="#install">配布・導入・更新</a>
     <a href="#privacy">保存先とデータの扱い</a>
   </nav>
-  <div class="version">Tenko <span id="version">0.9.1</span>　／　Chrome 版</div>
+  <div class="version">Tenko <span id="version">0.9.2</span>　／　Chrome 版</div>
 </aside>
 <main>
 <div id="preinstall" class="tip local"><strong>ZIP を受け取った方へ</strong><p>これは説明ページです。拡張機能を使うには、まず <a href="#install">Chrome への追加手順</a> に沿って Tenko フォルダーを読み込んでください。</p></div>
@@ -133,6 +133,7 @@
   <details open><summary>Meet に入っても「記録中」が出ない</summary><p>待機画面では記録しません。Chrome の拡張機能一覧で Tenko が有効か、meet.google.com での実行が許可されているかを確認します。導入・更新時に開いていた Meet は次の入室前に再読み込みしてください。</p></details>
   <details><summary>名前の代わりに「keep_outline」などの英単語が記録される</summary><p>0.4.0 以前で、映像タイルのアイコン名を名前として読み取っていた不具合です。0.5.0 で修正し、更新時に保存済みの履歴からも該当行を削除します。</p></details>
   <details><summary>0名、オレンジ色の表示、または人数が少ない</summary><p>「全員を表示」で参加者欄を開き、検索を解除して最後までスクロールします。大人数の会議や画面の変更で全員を取得できない場合があります。会議中の上部中央の表示はその時点の人数、退出後は途中退出した人も含む累計です。0名の記録から全員を欠席と判断しないでください。</p></details>
+  <details><summary>「Tenko が更新されました」と出る ・ 拡張機能の画面に「Extension context invalidated」のエラーが残っている</summary><p>Meet のタブを開いたまま Tenko を再読み込み・更新すると、そのタブでは記録が止まります。<b>Meet のタブを再読み込み</b>すると記録を再開します。0.9.1 までに拡張機能の画面に残ったこのエラーは、「すべて削除」で消して構いません（記録には影響しません）。</p></details>
   <details><summary>「通信 未受信」のまま変わらない</summary><p>Meet のタブを開いたまま Tenko を更新した場合は、タブを再読み込みしてから入室し直してください。それでも変わらない場合は、Meet の仕組みが想定と異なる可能性があります。「通信の記録」タブの下の集計（受信件数・DataChannel・構造）を控えて開発担当に伝えてください。その場合も、出欠は画面の記録だけで判定します。</p></details>
   <details><summary>退出したのに一覧が開かない</summary><p>Chrome のウィンドウごと閉じた場合、一覧は自動表示されません。次回、紫色の挙手アイコンの Tenko を開き、会議履歴の日付と会議コードを確認します。記録がない場合は次のテスト会議で上部中央の表示を確認してください。</p></details>
 </section>

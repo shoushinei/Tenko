@@ -50,7 +50,7 @@ npx playwright-core install chromium
 npm test
 ```
 
-- `npm test` で全テスト（単体 2 本＋ブラウザ 8 本、約 2 分）を順に実行し、最後に結果をまとめて表示します
+- `npm test` で全テスト（単体 2 本＋ブラウザ 9 本、約 2 分）を順に実行し、最後に結果をまとめて表示します
 - 1 本だけ実行：`node tests/run-all.cjs net`
 - ブラウザ不要の単体テストだけ：`npm run test:unit`
 - 使う Chromium は `CHROME_PATH` → `tests/browsers/chromium-*/` → Playwright でインストールしたものの順に探します

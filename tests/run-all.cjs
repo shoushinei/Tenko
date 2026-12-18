@@ -1,7 +1,7 @@
 // npm test: runs the unit test first, then each browser test one after another, and prints a summary.
 // Run one only: node tests/run-all.cjs net   (matches file names)
 const {spawnSync}=require('child_process'),path=require('path');
-const all=['merge-test','meetings-unit-test','test','roster-test','guide-test','tile-test','net-test','present-test','meeting-file-test','review-test'];
+const all=['merge-test','meetings-unit-test','test','roster-test','guide-test','tile-test','net-test','present-test','meeting-file-test','review-test','reload-test'];
 const pick=process.argv.slice(2),list=pick.length?all.filter(t=>pick.some(p=>t.includes(p))):all;
 const results=[];
 for(const t of list){

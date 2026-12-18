@@ -110,7 +110,17 @@ function readPeople(button) {
 }
 function labelSafe(e){return e?label(e):''}
 let host,chip,active=false,started=0,last=0,lost=0,attempted=false,code='',pending=false,lastStamp='',checking=false,leaving=0;
-const send=m=>chrome.runtime.sendMessage(m);
+// After the extension is reloaded or updated, this copy of the script stays in open Meet tabs but can no
+// longer reach the extension: chrome.runtime.sendMessage then throws ("Extension context invalidated")
+// instead of returning a rejected promise. Every call goes through send(), which retires this copy.
+let dead=false;
+function send(m){
+  if(!dead){
+    try{if(chrome.runtime?.id)return chrome.runtime.sendMessage(m)}catch{}
+    retire();
+  }
+  return Promise.reject(Error('Tenko was reloaded'));
+}
 // Small status chip: top centre by default (Meet's header band is empty there), folds to "● 9/12"
 // a few seconds after each change, expands on hover, and can be dragged anywhere (position is kept).
 let place=null,detail='',short='',shownAt=0,foldTimer=0;
@@ -193,9 +203,17 @@ function stop(type){
   host?.remove();
   send({type,at}).catch(()=>{});
 }
+// Stop everything in this old copy and say why; Chrome does not put the new version into open tabs.
+function retire(){
+  if(dead)return;
+  dead=true;active=false;
+  clearInterval(ticker);clearTimeout(schedule.wait);watcher.disconnect();
+  status('⚠ Tenko が更新されました ・ このタブを再読み込みすると記録を再開します',false,'⚠ 要再読み込み');
+}
 function getCode(){return location.pathname.match(/[a-z]{3}-[a-z]{4}-[a-z]{3}/i)?.[0]||location.pathname.slice(1)||'Meet'}
 function scan(){
-  if(!chrome.runtime?.id || !document.body)return;
+  if(dead || !document.body)return;
+  if(!chrome.runtime?.id)return retire();
   const now=Date.now();
   const buttons=all('button,[role="button"]').filter(b=>b.hasAttribute('aria-label')||b.hasAttribute('data-tooltip')||b.hasAttribute('title')||b.hasAttribute('data-tooltip-text'));
   const find=re=>buttons.find(b=>re.test(label(b))&&visible(b));
@@ -241,10 +259,10 @@ function scan(){
     const detail='画面 '+n+'名 ・ 通信 '+(r.net==null?'未受信':net+'名');
     status(best?'● 記録中　'+count+'（'+detail+'）'+(ok?'':' ・ 参加者欄を開くと全員を確認できます'):
       '⚠ 取得 0名 ・ 参加者欄を開いてください（'+detail+'）',ok,(ok?'● ':'⚠ ')+count);
-  }).catch(()=>{if(active)status('⚠ 保存エラー ・ 履歴を確認',false,'⚠ エラー')}).finally(()=>pending=false);
+  }).catch(()=>{if(active&&!dead)status('⚠ 保存エラー ・ 履歴を確認',false,'⚠ エラー')}).finally(()=>pending=false);
 }
 function schedule(){
-  if(schedule.wait)return;
+  if(schedule.wait||dead)return;
   schedule.wait=setTimeout(()=>{schedule.wait=0;scan()},350);
 }
 document.addEventListener('click',e=>{
@@ -254,6 +272,7 @@ document.addEventListener('click',e=>{
 },true);
 window.addEventListener('pagehide',()=>stop('hide'));
 window.addEventListener('pageshow',schedule);
-new MutationObserver(schedule).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-label','data-participant-id']});
-setInterval(scan,1050);scan();
+const watcher=new MutationObserver(schedule);
+watcher.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-label','data-participant-id']});
+const ticker=setInterval(scan,1050);scan();
 })();
