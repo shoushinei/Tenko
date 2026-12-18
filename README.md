@@ -54,6 +54,16 @@ npm test
 - 使う Chromium は `CHROME_PATH` → `tests/browsers/chromium-*/` → Playwright でインストールしたものの順に探します
 - スクリーンショットや出力ファイルは `tests/out/` に出ます（リポジトリには入りません）
 
+### GitHub Actions（自動テスト）
+
+`.github/workflows/test.yml` により、**main への push とプルリクエストのたびに、GitHub の Linux 環境で `npm test` が自動で実行されます**。
+
+- 結果はリポジトリの「Actions」タブで確認します。緑のチェックが成功、赤い × が失敗です。失敗した場合は登録したメールアドレスにも通知が届きます
+- 失敗した実行を開き「Run tests」を展開すると、どのテストのどの確認で失敗したかが分かります
+- 実行のページ下部の「Artifacts」から `test-output`（スクリーンショット・出力ファイル）を 7 日間ダウンロードできます
+- 手動で実行するときは、Actions タブの「test」→「Run workflow」を押します
+- 1 回あたり 5 分前後です。Private リポジトリは GitHub Free で月 2,000 分まで無料です
+
 模擬ページでのテストのため、本物の Meet の画面構造や通信の形式が変わった場合は検出できません。実際の会議での確認は [docs/確認手順.txt](docs/確認手順.txt) を参照してください。
 
 ## 配布用 ZIP
