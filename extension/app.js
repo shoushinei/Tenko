@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id),db=chrome.storage.local;
-let cache={},chosen='',mode='att',filter='全員',s,raw,mergeInfo,g,match,exportRows=[],editing,toastTimer;
+let cache={},chosen='',mode='att',filter=null,s,raw,mergeInfo,g,match,exportRows=[],editing,toastTimer;
 const text=(id,v)=>$(id).textContent=v;
 const click=(id,fn)=>$(id).onclick=fn;
 function el(tag,v,cls){
@@ -32,7 +32,7 @@ function note(msg,ms=3500){
 }
 async function save(values){await db.set(values);Object.assign(cache,values);render()}
 function select(id){
-  chosen=id;mode='att';filter='全員';
+  chosen=id;mode='att';filter=null;
   history.replaceState(null,'','#'+id);
   render();
 }
@@ -43,7 +43,7 @@ function nav(){
     const a=entry;
     if(!(a.title+' '+a.code+' '+day(a.start)).toLowerCase().includes(q))continue;
     const b=button('',()=>select(a.id),'history'+(a.id===chosen?' selected':''));
-    const count=mergePeople(a,!cache['settings:'+a.id]?.noNet).people.length;
+    const count=mergePeople(a).people.length;
     b.append(el('b',a.title),el('small',day(a.start)+'　'+time(a.start).slice(0,5)+'　'+count+'名'),
       el('small',!a.end?'● 記録中':a.reason==='手動保存'?'手動保存':a.code));
     $('history').append(b);
@@ -71,7 +71,7 @@ function render(){
   $('welcome').hidden=!!raw;$('report').hidden=!raw;
   if(!raw){s=null;return}
   // Attendance uses the screen record plus Meet's own participant updates (see merge.js).
-  const merged=mergePeople(raw,!settings().noNet);
+  const merged=mergePeople(raw);
   s={...raw,people:merged.people};mergeInfo=merged.info;
   g=cache.groups?.[groupId()];
   match=g?compare(s,g,decisions()):null;
@@ -88,14 +88,13 @@ function render(){
   const info=mergeInfo,screenGap=!raw.full||raw.gap||raw.peak>raw.people.length;
   const warn=[
     !s.people.length?'参加者名を取得できていません。Meet の参加者欄を確認してください。欠席は判定できません。':'',
-    s.people.length&&!info.used&&screenGap?'通信の記録を使っていないため画面の記録だけで判定しています。参加者欄を十分に確認できなかった時間があり、記録漏れや滞在時間の誤差にご注意ください。':'',
-    raw.net&&!info.devices&&raw.people.length&&!settings().noNet?'通信から参加者を受信できませんでした。画面の記録だけで判定しています。':'',
+    s.people.length&&!info.used&&!raw.net&&screenGap?'通信の記録がないため画面の記録だけで判定しています。参加者欄を十分に確認できなかった時間があり、記録漏れや滞在時間の誤差にご注意ください。':'',
+    raw.net&&!info.devices&&raw.people.length?'通信から参加者を受信できませんでした。画面の記録だけで判定しています。':'',
     info.screenOnly?'通信では確認できなかった '+info.screenOnly+'名を画面の記録で補いました（取得元「画面のみ」）。':'',
     info.sameName?'同じ名前の参加者がいるため、画面と通信の対応を名前だけでは決められませんでした。人数は多い方に合わせています。':'',
     info.used&&info.failed>5&&info.failed>info.decoded?'通信の解析に失敗が多く、記録できていない人がいる可能性があります。':'',
   ].filter(Boolean).join(' ');
   $('warning').hidden=!warn;text('warning',warn);
-  $('netWrap').hidden=!raw.net;$('useNet').checked=!settings().noNet;
   $('att').classList.toggle('active',!cmp&&!netMode);$('cmp').classList.toggle('active',cmp);
   $('netTab').hidden=!s.net;$('netTab').classList.toggle('active',netMode);
   $('rosterTools').hidden=!cmp;
@@ -120,12 +119,22 @@ function render(){
       table([],[],'「＋ 名簿」から氏名を貼り付けるか、登録済みの予定名簿を選んでください。');text('foot','');
     }else{
       // Participants no roster row took: 未照合, or 除外 once left out (also left out of 出席者をコピー).
-      const omit=omitted(),self=selfKeys();
-      const list=[...match.items,...match.extra.map(p=>omit.has(p.key)?{p,state:'除外',reason:self.has(p.key)?'自分（自動で除外）':'照合から外した'}:{p,state:'未照合',reason:'名簿との対応なし'})];
-      const cats=['全員',ended?'欠席候補':'未参加','要確認','出席',ended?'欠席':'','未照合','除外','記録不足'].filter(k=>k&&(!['記録不足','除外'].includes(k)||list.some(x=>x.state===k)));
-      if(!cats.includes(filter))filter='全員';
+      const omit=omitted(),self=selfKeys(),seen=new Set(settings().seenExtra||[]);
+      const list=[...match.items,...match.extra.map(p=>omit.has(p.key)?{p,state:'除外',reason:self.has(p.key)?'自分（自動で除外）':'照合から外した'}:
+        {p,state:'未照合',reason:'名簿との対応なし'+(seen.has(p.key)?'（確認済み）':'')})];
+      // Order of work: 欠席候補 and 要確認 first, then 未照合, a look at 出席, then copy or export.
+      const cats=['全員',ended?'欠席候補':'未参加','要確認','未照合','出席',ended?'欠席':'','除外','記録不足'].filter(k=>k&&(!['記録不足','除外'].includes(k)||list.some(x=>x.state===k)));
       const subset=k=>list.filter(x=>k==='全員'?!!x.a:x.state===k);
-      for(const k of cats)$('filters').append(button((k==='全員'?'名簿全員':k)+' '+subset(k).length,()=>{filter=k;render()},filter===k?'active':''));
+      const unseen=subset('未照合').filter(x=>!seen.has(x.p.key));
+      const todo={'欠席候補':ended&&subset('欠席候補').length,'要確認':subset('要確認').length,'未照合':unseen.length};
+      if(!cats.includes(filter))filter=cats.find(k=>todo[k])||'全員';
+      for(const k of cats)$('filters').append(button((k==='全員'?'名簿全員':k)+' '+subset(k).length,()=>{filter=k;render()},
+        [filter===k?'active':'',todo[k]?'todo'+(k==='欠席候補'?' bad':''):''].filter(Boolean).join(' ')));
+      const left=cats.filter(k=>todo[k]);
+      $('flow').className='flow'+(left.length?'':' done');
+      text('flow',left.length?'確認が必要：'+left.map(k=>k+' '+(k==='未照合'?unseen.length:subset(k).length)+'名').join(' → ')+'（色の付いた項目。確認すると色が消えます）':
+        ended?'確認が終わりました。出席の一覧を確認して、「出席者をコピー」「欠席者をコピー」または CSV・Excel で出力してください。':
+        '会議中です。要確認はいつでも確定できます。欠席候補は会議が終わってから確認します。');
       const unsure=subset('要確認'),plan=firstChoices(unsure);
       if(filter==='要確認'&&plan.length)$('filters').append(button('この '+plan.length+'名を第一候補で出席にする',async()=>{
         if(!confirm('次の組み合わせで出席にしますか？\n'+plan.map(([x,,name])=>x.a.name+' → '+name).join('\n')+(plan.length<unsure.length?'\n\n候補が重なる '+(unsure.length-plan.length)+'名はそのままにします。':'')))return;
@@ -136,14 +145,11 @@ function render(){
         if(!confirm('欠席候補の '+pending.length+'名をすべて欠席として確定しますか？\n'+pending.map(x=>x.a.name).join('、')))return;
         await decide(pending.map(x=>[x,'absent']));note(pending.length+'名を欠席にしました');
       },'quick'));
-      const loose=subset('未照合').map(x=>x.p);
-      if(filter==='未照合'&&loose.length){
-        $('filters').append(button('この '+loose.length+'名を名簿に追加',()=>addToRoster(loose),'good'),
-          button('この '+loose.length+'名を照合から外す',async()=>{
-            if(!confirm('次の '+loose.length+'名を照合から外しますか？（「除外」から戻せます）\n'+loose.map(p=>p.name).join('、')))return;
-            await setOmit(loose,true);note(loose.length+'名を照合から外しました');
-          }));
-      }
+      // 未照合 is usually left as it is: one button marks it checked. Changes are per row, on purpose.
+      if(filter==='未照合'&&unseen.length)$('filters').append(button('未照合の確認を完了',async()=>{
+        await save({[settingKey()]:{...settings(),group:g.id,seenExtra:[...seen,...unseen.map(x=>x.p.key)]}});
+        note('未照合の確認を完了しました。'+(ended?'':'このあと入室した人は、また色が付きます。'));
+      },'good'));
       const view=subset(filter);
       const heads=['名簿氏名','Meet 表示名','判定','理由'];
       table([...heads,'確認'],view.map(x=>{
@@ -208,7 +214,7 @@ function rowActions(x){
 // 未照合: add to the roster (linked as 出席 here) or leave out. 除外: put back.
 function extraActions(x){
   const box=el('div','','rowActions');
-  if(x.state==='未照合')box.append(button('名簿に追加',()=>addToRoster([x.p]),'good'),
+  if(x.state==='未照合')box.append(button('名簿に追加',()=>addToRoster([x.p])),
     button('照合から外す',async()=>{await setOmit([x.p],true);note(x.p.name+' を照合から外しました')}));
   else box.append(button('戻す',async()=>{await setOmit([x.p],false);note(x.p.name+' を未照合に戻しました')}));
   return box;
@@ -377,7 +383,7 @@ $('rosterForm').onsubmit=async e=>{
     if(prev && !confirm('この名簿を使用する過去の会議も再照合されます。更新しますか？'))return;
     const updates={groups:{...cache.groups,[id]:{id,name,rows}}};
     if($('default').checked)updates.defaultRoster=id;else if(cache.defaultRoster===id)updates.defaultRoster='';
-    if(s){updates[settingKey()]=groupId()===id?{...settings(),group:id}:{group:id};mode='cmp';filter='全員'}
+    if(s){updates[settingKey()]=groupId()===id?{...settings(),group:id}:{group:id};mode='cmp';filter=null}
     await save(updates);$('editor').close();note(rows.length+'名の名簿を保存しました');
   }catch(err){note(err.message)}
 };
@@ -389,7 +395,7 @@ click('delGroup',async()=>{
 $('which').onchange=async e=>{
   const id=e.target.value;
   if(['choices'].some(k=>Object.keys(settings()[k]||{}).length) && !confirm('名簿を変更すると今回の手動判定が解除されます。変更しますか？'))return render();
-  filter='全員';await save({[settingKey()]:{group:id}});
+  filter=null;await save({[settingKey()]:{group:id}});
 };
 // 出席者をコピー: "A、B、C　計3+2名 Dさん、Eさん" — roster order, then participants not on the roster.
 const tidyRoster=v=>String(v||'').trim().replace(/[\s\u3000]+/g,' ').replace(/(?<=[^\x00-\x7f]) (?=[^\x00-\x7f])/g,'');
@@ -504,10 +510,7 @@ function file(kind){
 }
 click('csv',()=>file('csv'));click('excel',()=>file('xlsx'));click('pdf',()=>window.print());
 click('att',()=>{mode='att';render()});
-$('useNet').onchange=async e=>{
-  if(Object.keys(decisions()).length&&!confirm('取得元を切り替えると、通信のみで確認した人への手動判定は外れる場合があります。切り替えますか？'))return render();
-  await save({[settingKey()]:{...settings(),noNet:!e.target.checked}});
-};click('netTab',()=>{mode='net';render()});click('cmp',()=>{mode='cmp';render()});
+click('netTab',()=>{mode='net';render()});click('cmp',()=>{mode='cmp';filter=null;render()});
 click('manage',()=>editor(false));click('newRoster',()=>editor(true));click('startRoster',()=>editor(true));
 $('find').oninput=nav;
 for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>b.closest('dialog').close();

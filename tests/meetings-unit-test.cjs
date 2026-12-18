@@ -36,4 +36,12 @@ t('unfinished or malformed meeting is rejected',()=>{
   assert.throws(()=>unpackMeetings(bad({...rec,id:'../../x'})),/会議記録ファイル/);
   assert.throws(()=>unpackMeetings(bad({...rec,people:[{key:'k',ids:[],name:1,spans:[{start:1,end:2}]}]})),/会議記録ファイル/);
 });
+// Since 0.9.0 people seen only on the network have the key 'net:<device>'; their decisions must survive.
+t('decisions about network-only people are kept',()=>{
+  const r2={...rec,net:{...rec.net,devices:{...rec.net.devices,d2:{id:'d2',name:'森川拓',names:[],first:T,last:T+60e3,state:'left',events:[['joined',T],['left',T+60e3]],self:false,primary:'',src:['sync']}}}};
+  const f=meetingFile([packMeeting(r2,{group:'g1',choices:{b:'net:d2'},omitExtra:['net:d2'],seenExtra:['net:d2','gone']},groups)]);
+  const [r]=unpackMeetings(f,groups);
+  assert.deepEqual(r.settings.choices,{b:'net:d2'});assert.equal(r.lost,0);
+  assert.deepEqual(r.settings.omitExtra,['net:d2']);assert.deepEqual(r.settings.seenExtra,['net:d2']);
+});
 console.log(n+' meeting file tests passed');

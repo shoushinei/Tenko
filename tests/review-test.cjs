@@ -1,5 +1,6 @@
 // 要確認: one click per candidate, undo, and 「第一候補で出席にする」 for all of them.
 // 0.9.3: 未照合 (add to roster, leave out, put back), the absence card, a default roster name.
+// 0.9.4: to-do colours, the checking order and 「未照合の確認を完了」.
 const {chromium}=require('playwright-core'),path=require('path'),fs=require('fs'),assert=require('node:assert/strict');
 const {dir,exe,out}=require('./env.cjs');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -37,6 +38,12 @@ async function download(a,click){
     await a.click('#manage');await a.fill('#groupName','水曜定例');await a.fill('#rosterText',roster);
     await a.click('#rosterForm button[type=submit]');await a.waitForSelector('#filters button');
     assert.deepEqual(await counts(a),{'名簿全員':4,'欠席候補':1,'要確認':2,'出席':1,'欠席':0,'未照合':3});
+    // 0.9.4: categories still to check are coloured, the first one is opened, and a line says what is left.
+    const todo=()=>a.locator('#filters button.todo').allInnerTexts();
+    assert.deepEqual(await todo(),['欠席候補 1','要確認 2','未照合 3']);
+    assert.match(await a.locator('#filters button.active').innerText(),/^欠席候補/);
+    assert.equal(await a.locator('#flow').innerText(),'確認が必要：欠席候補 1名 → 要確認 2名 → 未照合 3名（色の付いた項目。確認すると色が消えます）');
+    console.log('PASS to-do colours and order');
     await filter(a,'要確認');await a.screenshot({path:path.join(out,'review-v09.png')});
     await row(a,'石井 健太').getByRole('button',{name:'出席：石井健太郎'}).click();
     await a.waitForFunction(()=>document.querySelectorAll('#table tbody tr').length===1);
@@ -73,6 +80,14 @@ async function download(a,click){
     assert.equal((await counts(a))['未照合'],1);
     console.log('PASS leave out and put back');
     await filter(a,'未照合');
+    assert.deepEqual(await todo(),['未照合 1']);
+    assert.equal(await a.locator('#filters button',{hasText:'名簿に追加'}).count(),0,'no bulk buttons for 未照合');
+    await a.locator('#filters button',{hasText:'未照合の確認を完了'}).click();
+    await a.waitForFunction(()=>!document.querySelector('#filters button.todo'));
+    assert.match(await a.locator('#flow').innerText(),/^確認が終わりました/);
+    assert.equal(await a.locator('#filters button',{hasText:'未照合の確認を完了'}).count(),0);
+    await a.screenshot({path:path.join(out,'flow-done-v094.png')});
+    console.log('PASS 未照合 checked, nothing left to do');
     asked='';a.once('dialog',d=>{asked=d.message();d.accept()});
     await row(a,'王小明').getByRole('button',{name:'名簿に追加'}).click();
     await a.waitForFunction(()=>[...document.querySelectorAll('#filters button')].some(b=>b.textContent==='名簿全員 5'));

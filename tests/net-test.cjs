@@ -90,9 +90,7 @@ try{
   assert((att.match(/通信のみ/g)||[]).length===2,att);assert((att.match(/画面＋通信/g)||[]).length===2,att);
   assert(att.includes('鈴木 一郎')&&att.includes('田中 優')&&att.includes('佐藤 花子')&&att.includes('別の表示名 Sato Hanako'),att);
   assert(!att.includes('発言推定'),'speaking estimate removed');
-  await a.uncheck('#useNet');await a.waitForFunction(()=>document.querySelectorAll('#table tbody tr').length===2);
-  assert(!(await a.locator('#table').innerText()).includes('通信のみ'));
-  await a.check('#useNet');await a.waitForFunction(()=>document.querySelectorAll('#table tbody tr').length===4);
+  assert.equal(await a.locator('#useNet').count(),0,'network toggle removed (0.9.4)');
   console.log('PASS merged attendance\n'+att);
   await a.click('#netTab');
 await a.waitForSelector('#table tbody tr:nth-child(5)');

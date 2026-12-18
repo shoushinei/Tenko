@@ -37,6 +37,9 @@ try{
   await a.fill('#rosterText','氏名\tふりがな\t別名\tID\t所属\n山田太郎\tやまだたろう\t\t001\t東京\n佐藤花子\t\t\t002\t神戸\n高橋一郎\t\t\t003\t横浜\n伊藤結衣\t\t\t004\t東京');
   await a.click('#rosterForm button[type=submit]');
   await a.waitForSelector('#filters button');
+  // 0.9.4: the first category still to check opens first; look at the whole roster here.
+  assert.match(await a.locator('#filters button.active').innerText(),/^(欠席候補|未参加|要確認|未照合) /);
+  await a.locator('#filters button',{hasText:/^名簿全員/}).click();await a.waitForSelector('#filters button.active:text-matches("^名簿全員")');
   const result=await a.locator('#table').innerText();console.log(result);
   assert(result.includes('要確認'));assert(result.includes('欠席候補'));assert.equal(await a.locator('#table .pill',{hasText:/^出席$/}).count(),2);
   await a.setViewportSize({width:1360,height:1080});
@@ -56,7 +59,9 @@ try{
   await p.goto(fake);await p.click('#start');await p.waitForSelector('#list');await sleep(1550);
   const next=c.waitForEvent('page');await p.close();const b=await next;
   await b.waitForSelector('#table tr');assert.notEqual(b.url(),a.url());
-  await b.click('#cmp');console.log('PASS tab closed + alias',await b.locator('#table').innerText());
+  await b.click('#cmp');await b.locator('#filters button',{hasText:/^名簿全員/}).click();
+  await b.waitForSelector('#filters button.active:text-matches("^名簿全員")');
+  console.log('PASS tab closed + alias',await b.locator('#table').innerText());
   assert((await b.locator('#table').innerText()).includes('登録済みの別名'));
   assert.equal((await get()).length,3);
   assert.deepEqual(errs,[]);

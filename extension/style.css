@@ -50,6 +50,13 @@ td button,#filters button{padding:5px 10px;font-size:12px}.pill{display:inline-b
 #welcome{padding-top:7vh;max-width:700px;margin:auto}#welcome p{color:var(--muted);line-height:2}
 .intro{padding:24px;margin:26px 0}.intro h2{margin-bottom:8px}.mark{width:52px;height:52px;border-radius:16px;background:#dbefdf;color:#08745c;font-size:30px;text-align:center;margin-bottom:20px}
 #filters{margin:12px 0 18px}#filters button{border-radius:20px}#filters button.active{background:#20463e;color:white}
+/* Categories that still need checking: coloured until done. */
+#filters button.todo{background:#fff3e0;border-color:#efbd7d;color:#8a4b06}
+#filters button.todo.bad{background:#fdecea;border-color:#e8a99f;color:#a43727}
+#filters button.todo::before{content:'';display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:50%;background:currentColor;vertical-align:1px}
+#filters button.todo.active{background:#8a4b06;border-color:#8a4b06;color:white}#filters button.todo.bad.active{background:#a43727;border-color:#a43727}
+.flow{margin:14px 0 0;padding:9px 14px;border-radius:10px;background:#fff8ef;color:#7a4a12;font-size:13px}
+.flow.done{background:#eef7f3;color:#075e4d}
 dialog{color:inherit;padding:26px;width:min(530px,95vw);box-shadow:0 20px 80px #163b3025}
 dialog::backdrop{background:#0f29254a}label{display:block;margin:18px 0;font-size:13px;font-weight:600}
 label input:not([type=checkbox]),label textarea,label select{display:block;width:100%;margin-top:6px;font-weight:400}

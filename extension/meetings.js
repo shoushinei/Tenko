@@ -43,8 +43,8 @@ function cleanMeeting(m){
 function packMeeting(rec,cfg={},groups={}){
   const g=groups[cfg.group??rec.roster];
   const item={meeting:cleanMeeting(rec),roster:g?.name||''};
-  if(cfg.noNet)item.noNet=true;
   if(Array.isArray(cfg.omitExtra))item.omitExtra=cfg.omitExtra.slice();
+  if(Array.isArray(cfg.seenExtra))item.seenExtra=cfg.seenExtra.slice();
   const ch=cfg.choices||{};
   if(g&&Object.keys(ch).length){
     item.choices=[];
@@ -66,9 +66,10 @@ function unpackMeetings(text,groups={}){
     const meeting=cleanMeeting(item?.meeting),settings={};
     const rosterName=typeof item.roster==='string'?item.roster:'';
     const g=rosterName?Object.values(groups).find(r=>r.name===rosterName):null;
-    if(item.noNet===true)settings.noNet=true;
-    const keys=new Set(meeting.people.map(p=>p.key));
-    if(Array.isArray(item.omitExtra))settings.omitExtra=item.omitExtra.filter(k=>keys.has(k));
+    // Keys as the report shows them: people seen only on the network are 'net:<device>' (merge.js).
+    const merge=typeof mergePeople==='function'?mergePeople:require('./merge.js').mergePeople;
+    const keys=new Set([...meeting.people,...merge(meeting).people].map(p=>p.key));
+    for(const k of ['omitExtra','seenExtra'])if(Array.isArray(item[k]))settings[k]=item[k].filter(v=>keys.has(v));
     let lost=0;
     const choices=Array.isArray(item.choices)?item.choices:[];
     if(g){
