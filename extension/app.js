@@ -81,9 +81,9 @@ function render(){
   text('title',s.title);text('eyebrow',(ended?'記録済み　/　'+s.reason:'● 記録中')+'　 ·　'+s.code);
   text('meta',day(s.start)+'　'+time(s.start)+' 〜 '+(ended?(day(s.start)===day(s.end)?'':day(s.end)+' ')+time(s.end):'現在')+'　　対象時間 '+dur((s.end||s.last)-s.start));
   const n=state=>match?.items.filter(x=>x.state===state).length;
-  const stat=g?[['記録した参加者',s.people.length],['名簿の出席',n('出席')+' / '+g.rows.length],['要確認',n('要確認')], [ended?'欠席候補 / 確定':'未参加',ended?n('欠席候補')+' / '+n('欠席'):n('未参加')]]:
+  const stat=g?[['記録した参加者',s.people.length],['名簿の出席',n('出席')+' / '+g.rows.length],['要確認',n('要確認')], ended?['欠席（確定）',n('欠席')+'名',n('欠席候補')?'ほかに欠席候補 '+n('欠席候補')+'名（未確定）':'未確定の欠席候補なし']:['未参加',n('未参加')]]:
     [['記録した参加者',s.people.length],['Meet の表示人数（最大）',s.peak||'—'],['複数回参加',s.people.filter(p=>p.spans.length>1).length],['平均滞在時間',s.people.length?dur(s.people.reduce((n,p)=>n+lengthMs(p),0)/s.people.length):'—']];
-  $('stats').replaceChildren(...stat.map(([k,v])=>{const d=el('div',k,'stat');d.append(el('b',v));return d}));
+  $('stats').replaceChildren(...stat.map(([k,v,sub])=>{const d=el('div',k,'stat');d.append(el('b',v));if(sub)d.append(el('small',sub));return d}));
   // Network first (merge.js): the screen record only matters when the network is missing or off.
   const info=mergeInfo,screenGap=!raw.full||raw.gap||raw.peak>raw.people.length;
   const warn=[
@@ -119,8 +119,10 @@ function render(){
     if(!g){
       table([],[],'「＋ 名簿」から氏名を貼り付けるか、登録済みの予定名簿を選んでください。');text('foot','');
     }else{
-      const list=[...match.items,...match.extra.map(p=>({p,state:'未照合',reason:'名簿との対応なし'}))];
-      const cats=['全員',ended?'欠席候補':'未参加','要確認','出席',ended?'欠席':'','未照合','記録不足'].filter(k=>k&&(k!=='記録不足'||n(k)));
+      // Participants no roster row took: 未照合, or 除外 once left out (also left out of 出席者をコピー).
+      const omit=omitted(),self=selfKeys();
+      const list=[...match.items,...match.extra.map(p=>omit.has(p.key)?{p,state:'除外',reason:self.has(p.key)?'自分（自動で除外）':'照合から外した'}:{p,state:'未照合',reason:'名簿との対応なし'})];
+      const cats=['全員',ended?'欠席候補':'未参加','要確認','出席',ended?'欠席':'','未照合','除外','記録不足'].filter(k=>k&&(!['記録不足','除外'].includes(k)||list.some(x=>x.state===k)));
       if(!cats.includes(filter))filter='全員';
       const subset=k=>list.filter(x=>k==='全員'?!!x.a:x.state===k);
       for(const k of cats)$('filters').append(button((k==='全員'?'名簿全員':k)+' '+subset(k).length,()=>{filter=k;render()},filter===k?'active':''));
@@ -134,15 +136,23 @@ function render(){
         if(!confirm('欠席候補の '+pending.length+'名をすべて欠席として確定しますか？\n'+pending.map(x=>x.a.name).join('、')))return;
         await decide(pending.map(x=>[x,'absent']));note(pending.length+'名を欠席にしました');
       },'quick'));
+      const loose=subset('未照合').map(x=>x.p);
+      if(filter==='未照合'&&loose.length){
+        $('filters').append(button('この '+loose.length+'名を名簿に追加',()=>addToRoster(loose),'good'),
+          button('この '+loose.length+'名を照合から外す',async()=>{
+            if(!confirm('次の '+loose.length+'名を照合から外しますか？（「除外」から戻せます）\n'+loose.map(p=>p.name).join('、')))return;
+            await setOmit(loose,true);note(loose.length+'名を照合から外しました');
+          }));
+      }
       const view=subset(filter);
       const heads=['名簿氏名','Meet 表示名','判定','理由'];
       table([...heads,'確認'],view.map(x=>{
         const name=el('div',x.a?.name||'—');
         if(x.a)name.append(el('small',[x.a.num,x.a.dept].filter(Boolean).join(' / ')));
-        return [name,x.p?.name||x.choices?.map(c=>c.p.name).join('、')||'—',pill(x.state),reasonOf(x),x.a?rowActions(x):'—'];
+        return [name,x.p?.name||x.choices?.map(c=>c.p.name).join('、')||'—',pill(x.state),reasonOf(x),x.a?rowActions(x):extraActions(x)];
       }),'この条件に該当する人はいません');
       exportRows=[[...heads,'取得元','ID','所属','予定名簿'],...view.map(x=>[x.a?.name,x.p?.name,x.state,x.reason,x.p?.src||'',x.a?.num,x.a?.dept,g.name])];
-      text('foot','予定名簿 '+g.rows.length+'名 ＋ 未照合の参加記録 '+match.extra.length+'件。要確認は「出席：表示名」、欠席候補は「欠席にする」の1クリックで確定できます（「出席」「欠席」から取り消し可）。コピーは確定した欠席者のみ、ファイル出力は表示中の行が対象です。');
+      text('foot','予定名簿 '+g.rows.length+'名 ＋ 未照合の参加記録 '+subset('未照合').length+'件'+(subset('除外').length?'（除外 '+subset('除外').length+'件）':'')+'。要確認は「出席：表示名」、欠席候補は「欠席にする」、未照合は「名簿に追加」「照合から外す」の1クリックで処理できます（「出席」「欠席」「除外」から取り消し可）。コピーは確定した欠席者のみ、ファイル出力は表示中の行が対象です。');
     }
   }
   for(const id of ['csv','excel','pdf'])$(id).disabled=exportRows.length<=1;
@@ -194,6 +204,32 @@ function rowActions(x){
   if(x.state==='出席'&&decisions()[x.a.key]&&decisions()[x.a.key]!=='absent')box.append(button('紐付けを外す',async()=>{await decide([[x]]);note(x.a.name+' の紐付けを外しました')}));
   box.append(button('判定を修正',()=>review(x)));
   return box;
+}
+// 未照合: add to the roster (linked as 出席 here) or leave out. 除外: put back.
+function extraActions(x){
+  const box=el('div','','rowActions');
+  if(x.state==='未照合')box.append(button('名簿に追加',()=>addToRoster([x.p]),'good'),
+    button('照合から外す',async()=>{await setOmit([x.p],true);note(x.p.name+' を照合から外しました')}));
+  else box.append(button('戻す',async()=>{await setOmit([x.p],false);note(x.p.name+' を未照合に戻しました')}));
+  return box;
+}
+const omitted=()=>new Set(settings().omitExtra??[...selfKeys()]);
+async function setOmit(people,on){
+  const next=omitted();
+  for(const p of people)on?next.add(p.key):next.delete(p.key);
+  await save({[settingKey()]:{...settings(),group:g.id,omitExtra:[...next]}});
+}
+// New roster rows under the Meet name without a reading in brackets; the full Meet name becomes an alias so
+// the next meeting matches it on its own. Linked as 出席 in this meeting.
+async function addToRoster(people){
+  const rows=people.map(p=>{const name=tidyMeet(p.name)||p.name;return newMember(name,name===p.name?[]:[p.name])});
+  if(!confirm('名簿「'+g.name+'」に次の '+rows.length+'名を追加し、この会議では出席にしますか？\n'+rows.map(r=>r.name).join('、')+
+    '\n\nこの名簿を使う他の会議の照合にも反映されます。名簿から外すときは「＋ 名簿」で編集してください。'))return;
+  const ch={...decisions()},next=omitted();
+  rows.forEach((r,i)=>{ch[r.key]=people[i].key;next.delete(people[i].key)});
+  await save({groups:{...cache.groups,[g.id]:{...g,rows:[...g.rows,...rows]}},
+    [settingKey()]:{...settings(),group:g.id,[choiceKey()]:ch,omitExtra:[...next]}});
+  note(rows.length+'名を名簿「'+g.name+'」に追加しました');
 }
 // list: [[item, pick]]; pick = participant key, 'absent', or nothing to remove the decision.
 async function decide(list){
@@ -254,10 +290,17 @@ function showNames(rows){
   $('rosterText').scrollTop=0;
   countNames();
 }
+// A roster name not used yet: base, base (2), base (3) …; except = the roster being edited.
+function freeName(base,except){
+  const taken=new Set(groups().filter(r=>r.id!==except).map(r=>r.name));
+  let name=base;
+  for(let i=2;taken.has(name);i++){const suffix=' ('+i+')';name=base.slice(0,80-suffix.length)+suffix}
+  return name;
+}
 function fill(){
   ++loadNumber;
   const r=cache.groups?.[$('editGroup').value];
-  $('groupName').value=r?.name||'';$('upload').value='';
+  $('groupName').value=r?.name||freeName('予定名簿');$('upload').value='';
   $('default').checked=!r||r.id===cache.defaultRoster;$('delGroup').hidden=!r;
   showNames(r?.rows||[]);
   transferStatus();
@@ -267,7 +310,7 @@ function editor(fresh){
   fill();$('editor').showModal();
 }
 function draft(){
-  const name=checkName($('groupName').value.trim()||'予定名簿');
+  const name=checkName($('groupName').value.trim()||freeName('予定名簿',$('editGroup').value));
   const value=$('rosterText').value;
   const rows=readDraftRows(value);
   if(!rows.length)throw Error('氏名を入力してください。');
@@ -317,13 +360,7 @@ $('upload').onchange=async e=>{
   try{
     const result=await readRoster(f);
     if(ticket!==loadNumber||!$('editor').open)return;
-    const taken=new Set(groups().map(r=>r.name));
-    const base=result.name||'予定名簿';
-    let name=base;
-    for(let i=2;taken.has(name);i++){
-      const suffix=' ('+i+')';
-      name=base.slice(0,80-suffix.length)+suffix;
-    }
+    const name=freeName(result.name||'予定名簿');
     $('editGroup').value='';
     $('groupName').value=name;
     $('default').checked=!cache.defaultRoster;
@@ -335,7 +372,6 @@ $('upload').onchange=async e=>{
 $('rosterForm').onsubmit=async e=>{
   e.preventDefault();
   try{
-    if(!$('groupName').value.trim())throw Error('名簿名を入力してください');
     const {name,rows}=draft();
     const id=$('editGroup').value||crypto.randomUUID(),prev=cache.groups?.[id];
     if(prev && !confirm('この名簿を使用する過去の会議も再照合されます。更新しますか？'))return;
@@ -364,7 +400,7 @@ function selfKeys(){
 }
 function presentParts(){
   const present=match.items.filter(x=>x.state==='出席').map(x=>tidyRoster(x.a.name));
-  const omit=new Set(settings().omitExtra??[...selfKeys()]);
+  const omit=omitted();
   const seen=new Set(),extras=[];
   for(const p of match.extra){
     const name=tidyMeet(p.name);

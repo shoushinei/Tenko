@@ -1,4 +1,5 @@
 // 要確認: one click per candidate, undo, and 「第一候補で出席にする」 for all of them.
+// 0.9.3: 未照合 (add to roster, leave out, put back), the absence card, a default roster name.
 const {chromium}=require('playwright-core'),path=require('path'),fs=require('fs'),assert=require('node:assert/strict');
 const {dir,exe,out}=require('./env.cjs');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -53,5 +54,42 @@ async function download(a,click){
     assert(asked.includes('石井 健太 → 石井健太郎')&&asked.includes('野村 → 野村美咲'),asked);
     assert.deepEqual(await counts(a),{'名簿全員':4,'欠席候補':1,'要確認':0,'出席':3,'欠席':0,'未照合':1});
     console.log('PASS all 要確認 → 出席 with confirmation');
+    // 0.9.3: the absence card shows the confirmed number, candidates as a note.
+    const card=async()=>(await a.locator('#stats .stat').nth(3).innerText()).replace(/\s+/g,' ');
+    assert.equal(await card(),'欠席（確定） 0名 ほかに欠席候補 1名（未確定）');
+    await filter(a,'欠席候補');await row(a,'欠席 太郎').getByRole('button',{name:'欠席にする'}).click();
+    await a.waitForFunction(()=>!document.querySelector('#table tbody tr'));
+    assert.equal(await card(),'欠席（確定） 1名 未確定の欠席候補なし');
+    console.log('PASS absence card');
+    // 0.9.3: 未照合 → 照合から外す / 戻す / 名簿に追加.
+    await filter(a,'未照合');await a.screenshot({path:path.join(out,'unmatched-v093.png')});
+    await row(a,'王小明').getByRole('button',{name:'照合から外す'}).click();
+    await a.waitForFunction(()=>[...document.querySelectorAll('#filters button')].some(b=>b.textContent==='除外 1'));
+    assert.deepEqual(await counts(a),{'名簿全員':4,'欠席候補':0,'要確認':0,'出席':3,'欠席':1,'未照合':0,'除外':1});
+    await filter(a,'除外');assert.equal(await row(a,'王小明').locator('td').nth(3).innerText(),'照合から外した');
+    await a.click('#copyPresent');assert(!(await a.inputValue('#presentText')).includes('王小明'));await a.keyboard.press('Escape');
+    await row(a,'王小明').getByRole('button',{name:'戻す'}).click();
+    await a.waitForFunction(()=>![...document.querySelectorAll('#filters button')].some(b=>b.textContent.startsWith('除外')));
+    assert.equal((await counts(a))['未照合'],1);
+    console.log('PASS leave out and put back');
+    await filter(a,'未照合');
+    asked='';a.once('dialog',d=>{asked=d.message();d.accept()});
+    await row(a,'王小明').getByRole('button',{name:'名簿に追加'}).click();
+    await a.waitForFunction(()=>[...document.querySelectorAll('#filters button')].some(b=>b.textContent==='名簿全員 5'));
+    assert(asked.includes('名簿「水曜定例」')&&asked.includes('王小明'),asked);
+    assert.deepEqual(await counts(a),{'名簿全員':5,'欠席候補':0,'要確認':0,'出席':4,'欠席':1,'未照合':0});
+    const saved=await c.serviceWorkers()[0].evaluate(async()=>Object.values((await chrome.storage.local.get('groups')).groups).map(g=>g.rows.map(r=>r.name)));
+    assert.deepEqual(saved,[['石井 健太','野村','水野花蓮','欠席 太郎','王小明']]);
+    console.log('PASS add to roster');
+    // 0.9.3: a new roster gets a default name, so it can be saved without typing one.
+    await a.click('#manage');await a.selectOption('#editGroup','');
+    assert.equal(await a.inputValue('#groupName'),'予定名簿');
+    await a.fill('#groupName','');await a.fill('#rosterText','森川拓');
+    await a.click('#rosterForm button[type=submit]');await a.waitForSelector('#editor',{state:'hidden'});
+    await a.click('#manage');await a.selectOption('#editGroup','');
+    assert.equal(await a.inputValue('#groupName'),'予定名簿 (2)');
+    const names=await c.serviceWorkers()[0].evaluate(async()=>Object.values((await chrome.storage.local.get('groups')).groups).map(g=>g.name).sort());
+    assert.deepEqual(names,['予定名簿','水曜定例']);
+    console.log('PASS default roster name');
   });
 })().catch(e=>{console.error(e);process.exitCode=1});
