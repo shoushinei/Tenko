@@ -26,3 +26,13 @@ window.addEventListener('beforeprint',()=>{
   opened.forEach(d=>d.open=true);
 });
 window.addEventListener('afterprint',()=>opened.forEach(d=>d.open=false));
+// 不具合の報告: version, browser and OS only (no names, no meeting data).
+const envButton=document.getElementById('copyEnv');
+if(envButton)envButton.addEventListener('click',async()=>{
+  const ua=navigator.userAgent,chromeVersion=(ua.match(/Chrome\/([\d.]+)/)||[])[1]||'不明';
+  const os=/Windows NT 10/.test(ua)?'Windows 10/11':/Mac OS X/.test(ua)?'macOS':/CrOS/.test(ua)?'ChromeOS':/Linux/.test(ua)?'Linux':'不明';
+  const text=['Tenko: '+(inside?chrome.runtime.getManifest().version:'未導入（ファイルから表示）'),'Chrome: '+chromeVersion,'OS: '+os,'言語: '+navigator.language].join('\n');
+  const done=document.getElementById('copyEnvDone');
+  try{await navigator.clipboard.writeText(text);done.textContent='コピーしました。報告に貼り付けてください。'}
+  catch{done.textContent=text.replace(/\n/g,' ／ ')}
+});

@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id),db=chrome.storage.local;
-let cache={},chosen='',mode='att',modeFor=null,filter=null,detail=localStorage.getItem('tenko:detail')==='1',s,raw,mergeInfo,g,match,exportRows=[],editing,toastTimer;
+let cache={},chosen='',mode='att',modeFor=null,filter=null,s,raw,mergeInfo,g,match,exportRows=[],editing,toastTimer;
 const text=(id,v)=>$(id).textContent=v;
 const click=(id,fn)=>$(id).onclick=fn;
 function el(tag,v,cls){
@@ -77,7 +77,7 @@ function render(){
   match=g?compare(s,g,decisions()):null;
   // A meeting opens on 名簿照合 when it has a roster (that is what it is for), otherwise on 参加記録.
   if(modeFor!==chosen){modeFor=chosen;mode=g?'cmp':'att'}
-  if(mode==='net'&&(!s.net||!detail))mode='att';
+  if(mode==='net'&&!s.net)mode='att';
   const ended=!!s.end, cmp=mode==='cmp', netMode=mode==='net';
   $('remove').hidden=!ended;$('exportMeeting').hidden=!ended;$('save').hidden=ended;
   text('title',s.title);text('eyebrow',(ended?'記録済み　/　'+s.reason:'● 記録中')+'　 ·　'+s.code);
@@ -90,7 +90,6 @@ function render(){
     ended?['欠席（確定）',n('欠席')+'名',n('欠席候補')?'ほかに欠席候補 '+n('欠席候補')+'名（未確定）':'未確定の欠席候補なし',go('cmp',n('欠席候補')?'欠席候補':'欠席'),n('欠席候補')?'todo bad':'']:['未参加',n('未参加'),'',go('cmp','未参加')]]:
     [['記録した参加者',s.people.length,'',go('att')],['Meet の表示人数（最大）',s.peak||'—'],
      ['名簿照合','未設定','名簿を登録すると欠席者がわかります',()=>editor(true),'setup']];
-  $('stats').style.setProperty('--n',stat.length);
   $('stats').replaceChildren(...stat.map(([k,v,sub,act,cls])=>{
     const d=el(act?'button':'div',k,'stat'+(cls?' '+cls:''));if(act){d.type='button';d.onclick=act}
     d.append(el('b',v));if(sub)d.append(el('small',sub));return d;
@@ -107,7 +106,7 @@ function render(){
   ].filter(Boolean).join(' ');
   $('warning').hidden=!warn;text('warning',warn);
   $('att').classList.toggle('active',!cmp&&!netMode);$('cmp').classList.toggle('active',cmp);
-  $('netTab').hidden=!s.net||!detail;text('detail',detail?'詳細を隠す':'詳細を表示');$('detail').setAttribute('aria-pressed',detail);$('netTab').classList.toggle('active',netMode);
+  $('netTab').hidden=!s.net;$('netTab').classList.toggle('active',netMode);
   $('rosterTools').hidden=!cmp;
   if(netMode)renderNet();
   else if(!cmp){
@@ -119,9 +118,7 @@ function render(){
       const state=ended?'記録済み':p.visible?'参加中':p.spans.at(-1).closed?'退出':'確認待ち';
       return [name,el('small',p.src||'画面'),pill(state),time(p.spans[0].start),time(p.spans.at(-1).end),dur(lengthMs(p)),p.spans.length];
     });
-    // 取得元 (screen / network) is for checking how a record was made: shown with 詳細を表示, always exported.
-    const cut=r=>detail?r:r.filter((_,i)=>i!==1);
-    table(cut(heads),rows.map(cut),'参加者の記録がありません');
+    table(heads,rows,'参加者の記録がありません');
     exportRows=[[...heads,'入退室の内訳'],...rows.map((r,i)=>[s.people[i].name,r[1].textContent,r[2].textContent,...r.slice(3),period(s.people[i])])];
     text('foot',g?'予定名簿「'+g.name+'」と照合中。「名簿照合」で欠席候補を確認できます。':'「名簿照合」で予定名簿を選択すると、欠席候補を確認できます。');
   }else{
@@ -179,7 +176,7 @@ function render(){
   }
   for(const id of ['csv','excel','pdf'])$(id).disabled=exportRows.length<=1;
 }
-const reasonOf=x=>x.reason+(detail&&x.p?.src==='通信のみ'?'（通信のみで確認）':'');
+const reasonOf=x=>x.reason+(x.p?.src==='通信のみ'?'（通信のみで確認）':'');
 // The network record on its own, next to the screen record, to check how the two line up.
 const squash=v=>String(v||'').normalize('NFKC').replace(/\s+/g,'').toLowerCase();
 function netLink(d){
@@ -648,7 +645,6 @@ click('csv',()=>file('csv'));click('excel',()=>file('xlsx'));click('pdf',()=>win
 click('att',()=>{mode='att';render()});
 // Small menus (… and 書き出す) close after a choice or a click elsewhere.
 document.addEventListener('click',e=>{for(const m of document.querySelectorAll('details.menu[open]'))if(!m.contains(e.target)||e.target.closest('.menuList button'))m.open=false});
-click('detail',()=>{detail=!detail;localStorage.setItem('tenko:detail',detail?'1':'0');render()});
 click('netTab',()=>{mode='net';render()});click('cmp',()=>{mode='cmp';filter=null;render()});
 click('manage',()=>editor(false));click('newRoster',()=>editor(true));click('startRoster',()=>editor(true));
 $('find').oninput=nav;

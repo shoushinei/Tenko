@@ -91,6 +91,14 @@ async function download(a,click){
     assert.match(await a.locator('#flow').innerText(),/^確認が終わりました/);
     assert.equal(await a.locator('#filters button',{hasText:'未照合の確認を完了'}).count(),0);
     await a.screenshot({path:path.join(out,'flow-done-v094.png')});
+    // Narrow windows: card text wraps inside its card instead of running out of it.
+    for(const width of [1000,820,640]){
+      await a.setViewportSize({width,height:800});
+      const over=await a.$$eval('#stats .stat',cards=>cards.filter(c=>c.scrollWidth>c.clientWidth+1).map(c=>c.innerText.replace(/\s+/g,' ')));
+      assert.deepEqual(over,[],'card text overflows at '+width+'px');
+    }
+    await a.screenshot({path:path.join(out,'cards-narrow.png')});await a.setViewportSize({width:1300,height:900});
+    console.log('PASS cards fit narrow windows');
     console.log('PASS 未照合 checked, nothing left to do');
     asked='';a.once('dialog',d=>{asked=d.message();d.accept()});
     await row(a,'王小明').getByRole('button',{name:'名簿に追加'}).click();

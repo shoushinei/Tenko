@@ -30,13 +30,13 @@ h2{font-size:16px}aside h2{margin-left:8px}#find{width:100%;font-size:13px;backg
 main{width:100%;max-width:1450px;margin:0 auto;padding:34px clamp(18px,4vw,64px)}
 h1{font-size:clamp(22px,2vw,30px);line-height:1.45;letter-spacing:-.02em;margin:8px 0;overflow-wrap:anywhere}
 #eyebrow{font-size:13px;color:var(--green);font-weight:700}
-#stats{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));margin:26px 0 16px;gap:14px}
+#stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));margin:26px 0 16px;gap:14px}
 .stat,.box,dialog{border:1px solid var(--line);border-radius:15px;background:white;box-shadow:0 2px 4px #132e2203}
 .stat{padding:18px 22px;font-size:13px;color:var(--muted)}
 .stat b{display:block;margin-top:6px;font-size:26px;font-weight:650;letter-spacing:-.5px;line-height:1.4;color:var(--ink);font-variant-numeric:tabular-nums}
-.stat small{display:block;margin-top:2px;font-size:12px;color:var(--muted)}
+.stat{min-width:0;overflow-wrap:anywhere}.stat small{display:block;margin-top:2px;font-size:12px;line-height:1.5;color:var(--muted)}.stat:first-child small{color:#a9d6c8}
 .stat:first-child{background:#075e51;color:#d1eae2;border-color:transparent}.stat:first-child b{color:white}
-button.stat{display:block;width:100%;text-align:left;font-weight:400;cursor:pointer;transition:border-color .12s,box-shadow .12s}
+button.stat{display:block;width:100%;text-align:left;font-weight:400;cursor:pointer;white-space:normal;transition:border-color .12s,box-shadow .12s}
 button.stat:hover{border-color:#9fcbbd;box-shadow:0 3px 10px #0e4a3a14}button.stat:first-child:hover{background:#06564a}
 .stat.todo{border-color:#e9c46a;background:#fffbf0}.stat.todo.bad{border-color:#e7a99d;background:#fff6f4}
 .stat.todo small{color:#8a5a00;font-weight:600}.stat.todo.bad small{color:#a43727}

@@ -23,7 +23,13 @@ const errors=[];
    await guide.screenshot({path:path.join(out,'methods-guide.png')});
    assert.equal(await guide.locator('nav a[aria-current]').innerText(),'記録の仕組み');
    const bad=await guide.evaluate(()=>[...document.querySelectorAll('a[href^="#"]')].filter(a=>!document.getElementById(a.hash.slice(1))).map(x=>x.href));assert.deepEqual(bad,[]);
-   await guide.click('nav a[href="#issues"]');await guide.click('details:nth-of-type(2) summary');assert(await guide.isVisible('details:nth-of-type(2) p'));
+   await guide.click('nav a[href="#issues"]');await guide.click('#issues details:nth-of-type(2) summary');assert(await guide.isVisible('#issues details:nth-of-type(2) p'));
+   // User sections come first, the technical notes last; a way to report problems without names.
+   assert.deepEqual(await guide.$$eval('nav h2',h=>h.map(x=>x.textContent)),['使う','管理する','技術資料']);
+   assert.equal(await guide.$eval('main section:last-of-type',s=>s.id),'methods');
+   assert(await guide.locator('#contact a[href*="github.com/shoushinei/Tenko/issues"]').count());
+   await c.grantPermissions(['clipboard-read','clipboard-write']);await guide.click('#copyEnv');
+   const env=await guide.evaluate(()=>navigator.clipboard.readText());assert.match(env,/^Tenko: [\d.]+\r?\nChrome: /,env);
    console.log('PASS table of contents and FAQ');
    await guide.click('nav a[href="#roster"]');await guide.click('#roster a.action');await guide.waitForSelector('#editor');
    const [rh]=await Promise.all([c.waitForEvent('page'),guide.click('#editor a.helpLink')]);await rh.waitForSelector('#mode');
