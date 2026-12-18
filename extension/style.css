@@ -61,7 +61,7 @@ dialog{color:inherit;padding:26px;width:min(530px,95vw);box-shadow:0 20px 80px #
 dialog::backdrop{background:#0f29254a}label{display:block;margin:18px 0;font-size:13px;font-weight:600}
 label input:not([type=checkbox]),label textarea,label select{display:block;width:100%;margin-top:6px;font-weight:400}
 input[type=file]{margin-top:12px;width:100%;font-size:12px}input[type=checkbox]{accent-color:#057862}
-#editor{width:min(590px,95vw)}
+#editor{width:min(760px,95vw)}
 #presentDialog{width:min(640px,95vw)}#presentDialog h3.sub{font-size:14px;margin:16px 0 6px}#presentDialog h3 small{font-weight:400}
 #presentDialog label[for=presentText]{margin:16px 0 6px}#presentText{width:100%;font-size:14px;line-height:1.7}
 #extraList{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px}#extraList label{margin:0;font-weight:400;display:flex;gap:6px;align-items:center}
@@ -70,7 +70,22 @@ input[type=file]{margin-top:12px;width:100%;font-size:12px}input[type=checkbox]{
 .groupFields{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .groupFields label{min-width:0}
 #rosterForm label[for=rosterText]{margin:0}
-#rosterText{width:100%;display:block;margin:7px 0 14px;resize:vertical;font-size:15px;line-height:1.8}
+
+.rosterBar{flex-wrap:wrap;margin:4px 0 10px}#rosterFind{flex:1;min-width:160px;padding:7px 12px}.rosterBar button{font-size:13px;padding:7px 11px}
+#pasteBox{background:#f2f7f5;border-radius:12px;padding:12px 14px;margin-bottom:10px}#pasteBox .note{margin:0;font-size:12px}
+#rosterText{width:100%;display:block;margin:0 0 8px;resize:vertical;font-size:14px;line-height:1.7}
+#rosterTable{max-height:min(46vh,460px);overflow:auto;border:1px solid var(--line);border-radius:12px;margin-bottom:14px}
+#rosterTable table{width:100%;border-collapse:collapse;table-layout:fixed}#rosterTable th:first-child{width:38px}#rosterTable th:nth-child(2){width:36%}#rosterTable th:last-child{width:40px}#rosterTable th{position:sticky;top:0;z-index:1;background:#f6f9f8;font-size:12px;text-align:left;padding:8px 10px}
+#rosterTable td{padding:5px 8px;border-top:1px solid var(--line);vertical-align:middle;font-size:13px}
+#rosterTable td.no{width:34px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+#rosterTable input.name{width:100%;padding:6px 9px;border-color:transparent;background:transparent}#rosterTable input.name:hover,#rosterTable input.name:focus{border-color:#d5dfdb;background:white}
+#rosterTable .aliases{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+#rosterTable .alias{display:inline-flex;align-items:center;gap:2px;background:#eef4f2;color:#2f5a50;border-radius:12px;padding:2px 3px 2px 9px;font-size:12px;max-width:220px}
+#rosterTable .alias span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rosterTable .alias button,#rosterTable button.del{border:0;background:transparent;padding:1px 6px;font-size:14px;line-height:1;color:var(--muted);border-radius:8px}
+#rosterTable .alias button:hover,#rosterTable button.del:hover{background:#fdecea;color:#a43727}
+#rosterTable input.addAlias{width:110px;padding:3px 8px;font-size:12px;border-style:dashed;border-radius:12px}
+#rosterTable tr.added td{background:#f0f8f4}#rosterTable .empty{padding:24px;text-align:center;color:var(--muted)}
 .transfer{background:#f2f7f5;border-radius:12px;padding:14px}
 .transfer button,.transfer select{font-size:13px;padding:7px 10px}
 .transfer .note,#importStatus{margin-top:9px;line-height:1.6;font-size:12px}

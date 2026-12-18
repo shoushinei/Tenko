@@ -23,16 +23,22 @@ async function importFile(p,file){
   const [picker]=await Promise.all([p.waitForEvent('filechooser'),p.click('#importRoster')]);
   await picker.setFiles(file);
 }
+const tableNames=p=>p.$$eval('#rosterTable input.name',els=>els.map(e=>e.value));
+const rowOf=async(p,name)=>{const i=(await tableNames(p)).indexOf(name);assert(i>=0,name);return p.locator('#rosterTable tbody tr').nth(i)};
+const stored=p=>p.evaluate(async()=>Object.values((await chrome.storage.local.get('groups')).groups));
 (async()=>{
   let jsonFile,txtFile;
   await profile(async p=>{
-    await p.click('#manage');
+    // New roster: the paste box is open; Excel columns 氏名・別名 (others ignored on screen, kept in data).
+    await p.click('#manage');assert(await p.isVisible('#pasteBox'));
     await p.fill('#groupName',title);
     await p.fill('#rosterText','氏名\tふりがな\t別名\tID\t所属\n'+names.map((n,i)=>[n,i===0?'やまもとまお':'',i===0?'Mao Y.':'','id-'+i,'東京'].join('\t')).join('\n'));
-    await p.locator('#rosterText').blur();
-    assert.equal(await p.inputValue('#rosterText'),flat);
+    await p.click('#pasteAdd');
+    assert.deepEqual(await tableNames(p),names);assert.equal(await p.innerText('#rosterCount'),'8名');
+    assert.equal(await (await rowOf(p,names[0])).locator('.alias span').innerText(),'Mao Y.');
+    assert.deepEqual(await p.$$eval('#rosterTable th',t=>t.map(e=>e.textContent)),['','氏名','別名（Meet の表示名）','']);
     await saveGroup(p);await p.reload();await p.waitForSelector('#welcome');
-    await p.click('#manage');assert.equal(await p.inputValue('#rosterText'),flat);
+    await p.click('#manage');assert.deepEqual(await tableNames(p),names);assert(!(await p.isVisible('#pasteBox')));
     assert.equal(await p.innerText('#rosterCount'),'8名');
     await p.locator('#editor').screenshot({path:path.join(out,'roster.png')});
     jsonFile=await exportFile(p,'json');txtFile=await exportFile(p,'txt');
@@ -40,31 +46,57 @@ async function importFile(p,file){
     assert.deepEqual(blob.rows[0],{name:names[0],aliases:['Mao Y.']});
     assert.deepEqual(blob.rows.map(r=>r.name),names);
     assert.equal(fs.readFileSync(txtFile,'utf8').trim().replaceAll('\r',''),flat);
-    console.log('PASS plain view, saved aliases and transfer data, TXT');
-    await p.fill('#rosterText',flat+'\nDoe, Alex\n齋藤 昌');
+    console.log('PASS table view, paste with columns, aliases, transfer data, TXT');
+    // Edit in place: search, add a person, add and remove 別名, remove a person.
+    const key0=(await stored(p))[0].rows[0].key;
+    await p.fill('#rosterFind','佐々');assert.deepEqual(await tableNames(p),['佐々木　健']);
+    await (await rowOf(p,'佐々木　健')).locator('input.addAlias').fill('Ken S.');await p.keyboard.press('Enter');
+    await p.fill('#rosterFind','');
+    await (await rowOf(p,'MAYA CHEN')).locator('button.del').click();
+    await p.click('#addRow');await p.keyboard.type('Doe, Alex');
+    await (await rowOf(p,names[0])).locator('.alias button').click();
+    await (await rowOf(p,names[0])).locator('input.addAlias').fill('まお');await p.keyboard.press('Enter');
+    assert.equal(await p.innerText('#rosterCount'),'8名');
     p.once('dialog',d=>d.accept());await saveGroup(p);
-    const first=await p.evaluate(async()=>Object.values((await chrome.storage.local.get('groups')).groups)[0].rows[0]);
-    assert.equal(first.num,'id-0');assert.equal(first.dept,'東京');assert.equal(first.aliases[0],'Mao Y.');
-    console.log('PASS previous data preserved');
+    const [g]=await stored(p);
+    assert.deepEqual(g.rows.map(r=>r.name),[...names.filter(n=>n!=='MAYA CHEN'),'Doe, Alex']);
+    const first=g.rows[0];
+    assert.equal(first.key,key0);assert.equal(first.num,'id-0');assert.equal(first.dept,'東京');assert.deepEqual(first.aliases,['まお']);
+    assert.deepEqual(g.rows[1].aliases,['Ken S.']);
+    console.log('PASS edit in place keeps keys and hidden data');
   });
   await profile(async p=>{
-    await p.click('#manage');assert.equal(await p.inputValue('#rosterText'),'');
+    await p.click('#manage');assert.deepEqual(await tableNames(p),[]);
     await importFile(p,jsonFile);await p.waitForSelector('#importStatus');
-    assert.equal(await p.inputValue('#groupName'),title);assert.equal(await p.inputValue('#rosterText'),flat);
+    assert.equal(await p.inputValue('#groupName'),title);assert.deepEqual(await tableNames(p),names);
     await saveGroup(p);await p.reload();await p.waitForSelector('#welcome');
     const match=await p.evaluate(async()=>{
       const obj=await chrome.storage.local.get(null);
       return compare({end:1,people:[{key:'a',name:'Mao Y.'}]},obj.groups[obj.defaultRoster]).items[0].state;
     });assert.equal(match,'出席');console.log('PASS second profile fresh import and alias recognition');
+    // Update the open roster from an edited file: shows the difference, keeps 別名.
+    const edited=path.join(out,'roster-edited.txt');
+    fs.writeFileSync(edited,names.filter(n=>n!=='田中 翔').concat('森川 拓').join('\n'));
     await p.click('#manage');
+    await importFile(p,edited);await p.waitForSelector('#importStatus:not([hidden])');
+    assert.match(await p.innerText('#importStatus'),/追加 1名（森川 拓）・削除 1名（田中 翔）・そのまま 7名/);
+    assert.equal(await p.inputValue('#groupName'),title);
+    assert.equal(await (await rowOf(p,'森川 拓')).getAttribute('class'),'added');
+    p.once('dialog',d=>d.accept());await saveGroup(p);
+    let gs=await stored(p);assert.equal(gs.length,1);
+    assert.deepEqual(gs[0].rows.map(r=>r.name),names.filter(n=>n!=='田中 翔').concat('森川 拓'));
+    assert.deepEqual(gs[0].rows[0].aliases,['Mao Y.']);
+    console.log('PASS update from file with difference, aliases kept');
+    await p.click('#manage');await p.selectOption('#editGroup','');
     await importFile(p,txtFile);await p.waitForFunction(()=>document.querySelector('#groupName').value.endsWith('(2)'));
-    assert.equal(await p.inputValue('#rosterText'),flat);
+    assert.deepEqual(await tableNames(p),names);
     await saveGroup(p);await p.click('#manage');
+    const before=await tableNames(p);
     await importFile(p,{name:'bad.json',mimeType:'application/json',buffer:Buffer.from('{"rows": [{}]}')});
     await p.waitForSelector('#importStatus.invalid');
-    assert.equal(await p.inputValue('#rosterText'),flat);
-    assert.equal(await p.evaluate(async()=>Object.keys((await chrome.storage.local.get('groups')).groups).length),2);
-    console.log('PASS TXT import, name collision and malformed backup');
+    assert.deepEqual(await tableNames(p),before);
+    assert.equal((await stored(p)).length,2);
+    console.log('PASS TXT import as new roster, name collision and malformed backup');
   });
   assert.deepEqual(errs,[]);
 })().catch(e=>{console.error(e);process.exitCode=1})

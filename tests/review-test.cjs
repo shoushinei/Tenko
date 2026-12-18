@@ -48,11 +48,14 @@ async function download(a,click){
     await row(a,'石井 健太').getByRole('button',{name:'出席：石井健太郎'}).click();
     await a.waitForFunction(()=>document.querySelectorAll('#table tbody tr').length===1);
     assert.deepEqual(await counts(a),{'名簿全員':4,'欠席候補':1,'要確認':1,'出席':2,'欠席':0,'未照合':2});
-    console.log('PASS one click 要確認 → 出席');
+    const aliases=()=>c.serviceWorkers()[0].evaluate(async()=>Object.fromEntries(Object.values((await chrome.storage.local.get('groups')).groups)[0].rows.filter(r=>r.aliases.length).map(r=>[r.name,r.aliases])));
+    assert.deepEqual(await aliases(),{'石井 健太':['石井健太郎']},'the confirmed Meet name is remembered');
+    console.log('PASS one click 要確認 → 出席, Meet name remembered');
     await filter(a,'出席');
     await row(a,'石井 健太').getByRole('button',{name:'紐付けを外す'}).click();
     await a.waitForFunction(()=>document.querySelectorAll('#table tbody tr').length===1);
     assert.equal((await counts(a))['要確認'],2);
+    assert.deepEqual(await aliases(),{},'unlinking forgets it');
     console.log('PASS undo link');
     await filter(a,'要確認');
     let asked='';a.once('dialog',d=>{asked=d.message();d.accept()});
@@ -60,6 +63,7 @@ async function download(a,click){
     await a.waitForFunction(()=>!document.querySelector('#table tbody tr'));
     assert(asked.includes('石井 健太 → 石井健太郎')&&asked.includes('野村 → 野村美咲'),asked);
     assert.deepEqual(await counts(a),{'名簿全員':4,'欠席候補':1,'要確認':0,'出席':3,'欠席':0,'未照合':1});
+    assert.deepEqual(await aliases(),{'石井 健太':['石井健太郎'],'野村':['野村美咲']});
     console.log('PASS all 要確認 → 出席 with confirmation');
     // 0.9.3: the absence card shows the confirmed number, candidates as a note.
     const card=async()=>(await a.locator('#stats .stat').nth(3).innerText()).replace(/\s+/g,' ');

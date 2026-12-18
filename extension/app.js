@@ -137,7 +137,7 @@ function render(){
         '会議中です。要確認はいつでも確定できます。欠席候補は会議が終わってから確認します。');
       const unsure=subset('要確認'),plan=firstChoices(unsure);
       if(filter==='要確認'&&plan.length)$('filters').append(button('この '+plan.length+'名を第一候補で出席にする',async()=>{
-        if(!confirm('次の組み合わせで出席にしますか？\n'+plan.map(([x,,name])=>x.a.name+' → '+name).join('\n')+(plan.length<unsure.length?'\n\n候補が重なる '+(unsure.length-plan.length)+'名はそのままにします。':'')))return;
+        if(!confirm('次の組み合わせで出席にしますか？\n'+plan.map(([x,,name])=>x.a.name+' → '+name).join('\n')+(plan.length<unsure.length?'\n\n候補が重なる '+(unsure.length-plan.length)+'名はそのままにします。':'')+'\n\n表示名は別名として名簿に覚え、次回から自動で照合します。'))return;
         await decide(plan);note(plan.length+'名を出席にしました');
       },'good'));
       const pending=subset('欠席候補');
@@ -206,8 +206,8 @@ function rowActions(x){
   if(x.state==='欠席'&&decisions()[x.a.key]==='absent')box.append(button('欠席を取り消す',async()=>{await decide([[x]]);note(x.a.name+' を欠席候補に戻しました')}));
   // 要確認: one button per candidate (up to 3) links the roster name to that participant as 出席.
   if(x.state==='要確認')for(const c of (x.choices||[]).slice(0,3))
-    box.append(button('出席：'+c.p.name,async()=>{await decide([[x,c.p.key]]);note(x.a.name+' を「'+c.p.name+'」で出席にしました')},'good'));
-  if(x.state==='出席'&&decisions()[x.a.key]&&decisions()[x.a.key]!=='absent')box.append(button('紐付けを外す',async()=>{await decide([[x]]);note(x.a.name+' の紐付けを外しました')}));
+    box.append(button('出席：'+c.p.name,async()=>{await decide([[x,c.p.key]]);note(x.a.name+' を「'+c.p.name+'」で出席にしました（次回はこの表示名で自動照合）')},'good'));
+  if(x.state==='出席'&&decisions()[x.a.key]&&decisions()[x.a.key]!=='absent')box.append(button('紐付けを外す',async()=>{await decide([[x]]);note(x.a.name+' の紐付けと、覚えた表示名を外しました')}));
   box.append(button('判定を修正',()=>review(x)));
   return box;
 }
@@ -238,10 +238,23 @@ async function addToRoster(people){
   note(rows.length+'名を名簿「'+g.name+'」に追加しました');
 }
 // list: [[item, pick]]; pick = participant key, 'absent', or nothing to remove the decision.
-async function decide(list){
-  const ch={...decisions()};
-  for(const [x,pick] of list){if(pick)ch[x.a.key]=pick;else delete ch[x.a.key]}
-  await save({[settingKey()]:{...settings(),group:g.id,[choiceKey()]:ch}});
+// Linking a roster name to a participant also remembers that Meet name as the person's 別名, so the next
+// meeting matches it without asking; removing the link forgets it again. learn=false: link only.
+async function decide(list,learn=true){
+  const ch={...decisions()},rows=g.rows.map(r=>({...r,aliases:[...(r.aliases||[])]}));
+  let changed=false;
+  const person=k=>k&&k!=='absent'&&s.people.find(p=>p.key===k);
+  for(const [x,pick] of list){
+    const row=rows.find(r=>r.key===x.a.key),before=person(ch[x.a.key]);
+    if(pick)ch[x.a.key]=pick;else delete ch[x.a.key];
+    if(!row)continue;
+    if(!pick&&before&&row.aliases.includes(before.name)){row.aliases=row.aliases.filter(v=>v!==before.name);changed=true}
+    const p=learn&&person(pick);
+    if(p&&squash(p.name)!==squash(row.name)&&!row.aliases.includes(p.name)){row.aliases.push(p.name);changed=true}
+  }
+  const updates={[settingKey()]:{...settings(),group:g.id,[choiceKey()]:ch}};
+  if(changed)updates.groups={...cache.groups,[g.id]:{...g,rows}};
+  await save(updates);
 }
 // Each 要確認 row's best candidate, skipping a participant another row already took in this batch.
 function firstChoices(items){
@@ -262,40 +275,88 @@ function review(x){
     const opt=new Option(p.name+'　'+time(p.spans[0].start)+'　#'+(s.people.indexOf(p)+1)+(other?'（'+other.a.name+' に割当済み）':''),p.key);
     opt.disabled=!!other;picks.add(opt);
   }
-  picks.value=x.p?.key||'';$('remember').checked=false;$('choice').showModal();
+  picks.value=x.p?.key||'';$('remember').checked=true;$('choice').showModal();
 }
 $('matchForm').onsubmit=async e=>{
   e.preventDefault();
   const pick=$('pick').value;if(!pick)return note('参加者を選んでください');
-  const cfg={...settings(),group:g.id,[choiceKey()]:{...decisions(),[editing]:pick}};
-  const updates={[settingKey()]:cfg};
-  if($('remember').checked && pick!=='absent'){
-    const alias=s.people.find(p=>p.key===pick).name,entry=g.rows.find(r=>r.key===editing);
-    if(!entry.aliases.includes(alias))entry.aliases.push(alias);
-    updates.groups=cache.groups;
-  }
-  await save(updates);$('choice').close();note('判定を更新しました');
+  await decide([[{a:{key:editing}},pick]],$('remember').checked);$('choice').close();note('判定を更新しました');
 };
 click('reset',async()=>{
-  const cfg=structuredClone(settings());if(cfg[choiceKey()])delete cfg[choiceKey()][editing];
-  await save({[settingKey()]:cfg});$('choice').close();
+  await decide([[{a:{key:editing}}]]);$('choice').close();
 });
-let draftRows=[],loadNumber=0;
+// Roster editor: a table of 氏名 and 別名 (Meet names remembered for that person). It edits a copy (draftRows);
+// nothing is stored until 「保存して使用」. Rows keep their keys, so past decisions stay attached.
+let draftRows=[],loadNumber=0,addedKeys=new Set();
 function transferStatus(msg='',invalid=false){
   $('importStatus').hidden=!msg;
   $('importStatus').classList.toggle('invalid',invalid);
   text('importStatus',msg);
 }
+const named=()=>draftRows.filter(r=>r.name.trim());
 function countNames(){
-  const n=rosterLines($('rosterText').value).length;
-  text('rosterCount',n+'名');$('exportRoster').disabled=!n;
+  text('rosterCount',named().length+'名');$('exportRoster').disabled=!named().length;
 }
-function showNames(rows){
-  draftRows=rows;
-  $('rosterText').value=rows.map(r=>r.name).join('\n');
-  $('rosterText').scrollTop=0;
+function showNames(rows,added=[]){
+  draftRows=rows.map(r=>({...r,aliases:[...(r.aliases||[])]}));addedKeys=new Set(added);
+  $('rosterFind').value='';$('rosterText').value='';
+  $('pasteBox').hidden=!!draftRows.length;
+  drawRows();
+}
+function drawRows(){
+  const q=squash($('rosterFind').value),box=$('rosterTable');
+  const shown=draftRows.map((r,i)=>[r,i]).filter(([r])=>!q||[r.name,...r.aliases].some(v=>squash(v).includes(q)));
   countNames();
+  if(!shown.length){box.replaceChildren(el('div',draftRows.length?'該当する人はいません':'まだ誰もいません。「＋ 1人追加」か「まとめて貼り付け」で追加してください。','empty'));return}
+  const t=el('table'),head=t.createTHead().insertRow(),body=t.createTBody();
+  for(const h of ['','氏名','別名（Meet の表示名）',''])head.append(el('th',h));
+  for(const [r,i] of shown){
+    const tr=body.insertRow();tr.dataset.key=r.key;if(addedKeys.has(r.key))tr.className='added';
+    tr.insertCell().append(document.createTextNode(i+1));tr.cells[0].className='no';
+    const name=el('input','','name');name.value=r.name;name.maxLength=110;name.setAttribute('aria-label','氏名');
+    name.oninput=()=>{r.name=name.value;countNames()};
+    tr.insertCell().append(name);
+    const cell=el('div','','aliases');
+    for(const a of r.aliases){
+      const chip=el('span','','alias');chip.append(el('span',a));chip.title=a;
+      const x=button('×',()=>{r.aliases=r.aliases.filter(v=>v!==a);drawRows()});x.type='button';x.setAttribute('aria-label',a+' を外す');
+      chip.append(x);cell.append(chip);
+    }
+    const more=el('input','','addAlias');more.placeholder='＋ 別名';more.setAttribute('aria-label',r.name+' の別名を追加');
+    const addAlias=()=>{const v=more.value.trim();if(v&&!r.aliases.includes(v)){r.aliases.push(v);drawRows()}else more.value=''};
+    more.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();addAlias()}};more.onchange=addAlias;
+    cell.append(more);tr.insertCell().append(cell);
+    const del=button('×',()=>{draftRows.splice(draftRows.indexOf(r),1);drawRows()},'del');del.type='button';del.title='この人を名簿から外す';
+    tr.insertCell().append(del);
+  }
+  box.replaceChildren(t);
 }
+$('rosterFind').oninput=drawRows;
+$('rosterTable').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input.name'))e.preventDefault()});
+click('addRow',()=>{
+  const r={key:crypto.randomUUID(),name:'',kana:'',num:'',dept:'',aliases:[]};
+  draftRows.push(r);addedKeys.add(r.key);$('rosterFind').value='';drawRows();
+  $('rosterTable').querySelector('tr[data-key="'+r.key+'"] input.name')?.focus();
+});
+click('pasteToggle',()=>{$('pasteBox').hidden=!$('pasteBox').hidden;if(!$('pasteBox').hidden)$('rosterText').focus()});
+// Pasted lines, or Excel/TSV with a header (氏名, 別名 …).
+function pastedRows(value){
+  if(!value.trim())return [];
+  if(value.includes('\t')||/^(氏名|名前|姓名|参加者名)\s*,/.test(value))return rosterRows(parseRows(value)).map(r=>({...r,name:checkName(r.name)}));
+  const names=rosterLines(value);
+  if(names.length>1&&/^(氏名|姓名|参加者名|名前)$/.test(names[0]))names.shift();
+  return names.map(v=>newMember(v));
+}
+function takePasted(){
+  const rows=pastedRows($('rosterText').value);
+  for(const r of rows){draftRows.push(r);addedKeys.add(r.key)}
+  $('rosterText').value='';
+  return rows.length;
+}
+click('pasteAdd',()=>{
+  try{const n=takePasted();if(!n)return transferStatus('貼り付ける氏名がありません。',true);drawRows();transferStatus(n+'名を追加しました。「保存して使用」で保存します。')}
+  catch(err){transferStatus(err.message,true)}
+});
 // A roster name not used yet: base, base (2), base (3) …; except = the roster being edited.
 function freeName(base,except){
   const taken=new Set(groups().filter(r=>r.id!==except).map(r=>r.name));
@@ -317,37 +378,15 @@ function editor(fresh){
 }
 function draft(){
   const name=checkName($('groupName').value.trim()||freeName('予定名簿',$('editGroup').value));
-  const value=$('rosterText').value;
-  const rows=readDraftRows(value);
+  takePasted();
+  const rows=named().map(r=>({...r,name:checkName(r.name),aliases:[...new Set(r.aliases.map(v=>v.trim()).filter(Boolean))]}));
   if(!rows.length)throw Error('氏名を入力してください。');
   return {name,rows};
 }
 $('editGroup').onchange=fill;
-$('rosterText').oninput=()=>{
-  countNames();
-  transferStatus();
-};
-function readDraftRows(value){
-  if(value.includes('\t')||/^(氏名|名前|姓名|参加者名)\s*,/.test(value)){
-    const rows=rosterRows(parseRows(value));
-    for(const row of rows)row.name=checkName(row.name);
-    return rows;
-  }
-  const names=rosterLines(value);
-  if(names.length>1&&/^(氏名|姓名|参加者名|名前|氏名\s*ふりがな\s*別名\s*ID\s*所属)$/.test(names[0]))names.shift();
-  return restoreRows(names,draftRows);
-}
-$('rosterText').onchange=()=>{
-  const value=$('rosterText').value;
-  try{
-    if(!value.trim())return;
-    const rows=readDraftRows(value);
-    if(value.includes('\t')||rows.length!==rosterLines(value).length||/^(氏名|名前|姓名|参加者名)\s*,/.test(value))showNames(rows);
-  }catch(err){transferStatus(err.message,true)}
-};
 $('rosterFormat').onchange=()=>{
   text('transferHelp',$('rosterFormat').value==='json'?
-    '別の端末に移すときは、名簿名・氏名・記憶した別名を含む JSON を取り込んでください。':
+    '別の端末に移すときは、名簿名・氏名・別名を含む JSON を取り込んでください。編集中の名簿で取り込むと、違いを確認して更新します。':
     '氏名を一人一行のテキストで保存します。ファイル名が取り込み時の名簿名になります。');
 };
 $('rosterFormat').onchange();
@@ -359,6 +398,18 @@ click('exportRoster',()=>{
   }catch(err){transferStatus(err.message,true)}
 });
 click('importRoster',()=>$('upload').click());
+// Into an existing roster: same names keep their row (key, 別名; the file's 別名 are added), new names are added,
+// names missing from the file are removed. Into 「＋ 新規作成」: a new roster.
+function mergeRows(current,incoming){
+  const left=[...current],rows=[],added=[];
+  for(const r of incoming){
+    const i=left.findIndex(o=>o.name.trim()===r.name);
+    if(i<0){rows.push(r);added.push(r);continue}
+    const [o]=left.splice(i,1);
+    rows.push({...o,name:r.name,aliases:[...new Set([...o.aliases,...(r.aliases||[])])]});
+  }
+  return {rows,added,removed:left.filter(o=>o.name.trim())};
+}
 $('upload').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
   const ticket=++loadNumber;
@@ -366,9 +417,14 @@ $('upload').onchange=async e=>{
   try{
     const result=await readRoster(f);
     if(ticket!==loadNumber||!$('editor').open)return;
-    const name=freeName(result.name||'予定名簿');
-    $('editGroup').value='';
-    $('groupName').value=name;
+    if($('editGroup').value){
+      const {rows,added,removed}=mergeRows(draftRows,result.rows),list=v=>v.slice(0,5).map(r=>r.name).join('、')+(v.length>5?' ほか':'');
+      showNames(rows,added.map(r=>r.key));
+      transferStatus('ファイルと比べて：追加 '+added.length+'名'+(added.length?'（'+list(added)+'）':'')+'・削除 '+removed.length+'名'+(removed.length?'（'+list(removed)+'）':'')+
+        '・そのまま '+(rows.length-added.length)+'名。別名は残しています。「保存して使用」で反映します（閉じれば取り消し）。');
+      return;
+    }
+    $('groupName').value=freeName(result.name||'予定名簿');
     $('default').checked=!cache.defaultRoster;
     $('delGroup').hidden=true;
     showNames(result.rows);

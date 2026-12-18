@@ -1,5 +1,4 @@
 'use strict';
-// The editor displays only names. Unchanged rows keep their local keys and matching data.
 function rosterLines(value){
   return value.split(/\r\n?|\n/).map(v=>v.trim()).filter(Boolean);
 }
@@ -10,21 +9,6 @@ function checkName(value){
 }
 function newMember(name,aliases=[]){
   return {key:crypto.randomUUID(),name:checkName(name),kana:'',num:'',dept:'',aliases};
-}
-function restoreRows(names,original){
-  const prev=new Map(),counts=new Map();
-  for(const p of original){
-    if(!prev.has(p.name))prev.set(p.name,[]);
-    prev.get(p.name).push(p);
-  }
-  for(const name of names)counts.set(name,(counts.get(name)||0)+1);
-  const offsets=new Map();
-  return names.map(name=>{
-    const same=prev.get(name),offset=offsets.get(name)||0;
-    offsets.set(name,offset+1);
-    // If the number of homonyms changes, we cannot assign a past identity by name alone.
-    return same?.length===counts.get(name)?same[offset]:newMember(name);
-  });
 }
 function parseRosterBackup(text){
   let data;
