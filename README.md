@@ -64,7 +64,7 @@ npm test
 - 失敗した実行を開き「Run tests」を展開すると、どのテストのどの確認で失敗したかが分かります
 - 実行のページ下部の「Artifacts」から `test-output`（スクリーンショット・出力ファイル）を 7 日間ダウンロードできます
 - 手動で実行するときは、Actions タブの「test」→「Run workflow」を押します
-- 1 回あたり 5 分前後です。Private リポジトリは GitHub Free で月 2,000 分まで無料です
+- 1 回あたり 5 分前後です。Public リポジトリでは GitHub Actions の標準ランナーを無料で使えます
 
 模擬ページでのテストのため、本物の Meet の画面構造や通信の形式が変わった場合は検出できません。実際の会議での確認は [docs/確認手順.txt](docs/確認手順.txt) を参照してください。
 
@@ -90,4 +90,16 @@ npm run zip
 ## データの扱い
 
 - テストデータ・スクリーンショット・ドキュメントには**架空の名前だけ**を使ってください。実際の名簿・会議記録・出力した CSV や Excel はコミットしないでください（`.gitignore` で主な形式を除外しています）
-- このリポジトリには Meet の内部通信の読み取り方法と、他社製拡張機能の解析（`docs/通信読み取り併用方式_検討案.md`）が含まれます。Public にする前に扱いを判断してください
+- 不具合の報告（Issues）にも実名や会議コードを書かないでください。名前は「A さん」などに置き換えてください
+
+## 注意事項
+
+- Meet の通信からの読み取りは、Google が公開していない内部の形式に依存しています。Meet の更新で読めなくなることがあり、その場合は画面からの記録だけで動きます
+- 参加者の記録は、所属する組織のルールに従い、参加者に目的を伝えたうえで使ってください。人事評価や個人の追跡には使わないでください
+- Tenko は個人が作った非公式の拡張機能です。Google LLC とは関係ありません。Google Meet は Google LLC の商標です
+
+## 参考にしたもの
+
+Meet の通信（WebRTC の DataChannel `collections` と、入室時の `SyncMeetingSpaceCollections` の応答）から参加者を読み取る方法は、Chrome 拡張機能 [Google Meet Attendance List](https://chromewebstore.google.com/detail/google-meet-attendance-li/appcnhiefcidclcdjeahgklghghihfok)（5.5.0）の仕組みを一部参考にしました。コードは流用しておらず、Tenko の実装はすべて独自に書いたものです。Tenko は同製品とは関係がありません。
+
+検討の経緯は [docs/通信読み取り併用方式_検討案.md](docs/通信読み取り併用方式_検討案.md) にあります。
