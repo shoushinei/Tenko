@@ -67,11 +67,11 @@ dialog::backdrop{background:#0f29254a}label{display:block;margin:18px 0;font-siz
 label input:not([type=checkbox]),label textarea,label select{display:block;width:100%;margin-top:6px;font-weight:400}
 input[type=file]{margin-top:12px;width:100%;font-size:12px}input[type=checkbox]{accent-color:#057862}
 #editor{width:min(760px,95vw)}
-#presentDialog{width:min(640px,95vw)}#presentDialog h3.sub{font-size:14px;margin:16px 0 6px}#presentDialog h3 small{font-weight:400}
-#presentDialog label[for=presentText]{margin:16px 0 6px}#presentText{width:100%;font-size:14px;line-height:1.7}
+#presentDialog,#absentDialog{width:min(640px,95vw)}#presentDialog h3.sub{font-size:14px;margin:16px 0 6px}#presentDialog h3 small{font-weight:400}
+#presentDialog label[for=presentText],#absentDialog label[for=absentText]{margin:16px 0 6px}#presentText,#absentText{width:100%;font-size:14px;line-height:1.7}
 #extraList{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px}#extraList label{margin:0;font-weight:400;display:flex;gap:6px;align-items:center}
 #extraList .empty{color:var(--muted)}
-#presentWarn{background:#fff4dd;color:#76461a;border-radius:9px;padding:9px 12px;font-size:13px;margin-top:12px}
+#presentWarn,#absentWarn{background:#fff4dd;color:#76461a;border-radius:9px;padding:9px 12px;font-size:13px;margin-top:12px}
 .groupFields{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .groupFields label{min-width:0}
 

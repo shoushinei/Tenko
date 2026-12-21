@@ -80,5 +80,13 @@
 <textarea id="presentText" rows="6" spellcheck="false"></textarea>
 <div class="line"><span id="presentCount" class="note"></span><span class="spacer"></span><button type="button" id="doCopyPresent" class="primary">コピー</button></div>
 </dialog>
+<dialog id="absentDialog">
+<div class="line"><h2>欠席者をコピー</h2><span class="spacer"></span><button type="button" data-close>閉じる</button></div>
+<p class="note">欠席に確定した人を名簿順に並べます。</p>
+<div id="absentWarn" hidden></div>
+<label for="absentText">コピーする内容（直接編集もできます）</label>
+<textarea id="absentText" rows="5" spellcheck="false"></textarea>
+<div class="line"><span id="absentCount" class="note"></span><span class="spacer"></span><button type="button" id="doCopyAbsent" class="primary">コピー</button></div>
+</dialog>
 <output id="toast" hidden></output>
 </body></html>

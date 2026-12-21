@@ -49,7 +49,13 @@ try{
   await a.selectOption('#pick',{index:2});await a.check('#remember');await a.click('#matchForm button[type=submit]');
   await a.locator('#table tr').filter({hasText:'伊藤結衣'}).getByRole('button',{name:'判定を修正'}).click();
   await a.selectOption('#pick','absent');await a.click('#matchForm button[type=submit]');
-  await a.waitForSelector('#copy:enabled');await a.click('#copy');
+  // 欠席者をコピー (0.9.10): a dialog to check and edit the text first, like 出席者をコピー.
+  await c.grantPermissions(['clipboard-read','clipboard-write']);
+  await a.waitForSelector('#copy:enabled');await a.click('#copy');await a.waitForSelector('#absentDialog[open]');
+  assert.equal(await a.inputValue('#absentText'),'伊藤結衣　計1名');
+  await a.fill('#absentText','欠席：伊藤結衣（連絡あり）');await a.click('#doCopyAbsent');
+  await a.waitForSelector('#absentDialog:not([open])',{state:'attached'});
+  assert.equal(await a.evaluate(()=>navigator.clipboard.readText()),'欠席：伊藤結衣（連絡あり）');
   console.log('PASS manual',await a.locator('#table').innerText());
   for(const id of ['csv','excel']){
     const d=a.waitForEvent('download');await a.click('#'+id);const file=await d;await file.saveAs(path.join(out,file.suggestedFilename()));
