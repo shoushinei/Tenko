@@ -1,4 +1,4 @@
-// Run: npm run zip — writes dist/Tenko-v<version>.zip (Tenko/ folder + はじめに.txt) for people who
+// Run: npm run zip — writes dist/Tenko-v<version>.zip (Tenko/ folder with LICENSE.txt + はじめに.txt) for people who
 // install the extension by hand. The release workflow attaches it to a draft GitHub Release; never commit it.
 // Also: node scripts/build-zip.cjs --notes writes dist/release-notes.md from that version's CHANGELOG section.
 const fs=require('fs'),path=require('path'),{zipSync}=require('fflate');
@@ -8,6 +8,8 @@ const files={};
 for(const f of fs.readdirSync(ext).sort())files['Tenko/'+f]=fs.readFileSync(path.join(ext,f));
 // はじめに.txt also at the top, so it is the first thing seen after unzipping.
 files['はじめに.txt']=fs.readFileSync(path.join(ext,'はじめに.txt'));
+// The MIT license must travel with copies, so it goes inside the Tenko/ folder people keep.
+files['Tenko/LICENSE.txt']=fs.readFileSync(path.join(root,'LICENSE'));
 fs.mkdirSync(path.join(root,'dist'),{recursive:true});
 const out=path.join(root,'dist',`Tenko-v${version}.zip`);
 fs.writeFileSync(out,zipSync(files,{level:9}));
