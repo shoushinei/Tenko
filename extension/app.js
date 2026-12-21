@@ -580,11 +580,11 @@ click('doCopyPresent',async()=>{
   try{await navigator.clipboard.writeText(v);$('presentDialog').close();note('出席者をコピーしました')}
   catch{$('presentText').select();note('選択された文字をコピーしてください（Ctrl+C）')}
 });
-// 欠席者をコピー: same as 出席者 — a dialog shows "A、B　計2名" to check and edit before copying.
+// 欠席者をコピー: a dialog to check and edit before copying, like 出席者. One name per line (as before 0.9.10).
 function fillAbsent(){
-  const absent=match.items.filter(x=>x.state==='欠席').map(x=>tidyRoster(x.a.name));
+  const absent=match.items.filter(x=>x.state==='欠席').map(x=>x.a.name);
   const open=match.items.filter(x=>x.state==='欠席候補').map(x=>tidyRoster(x.a.name));
-  $('absentText').value=absent.join('、')+'　計'+absent.length+'名';
+  $('absentText').value=absent.join('\n');
   text('absentCount','欠席 '+absent.length+'名');
   const warn=open.length?'欠席候補の '+open.length+'名（'+open.join('、')+'）は含まれていません。「欠席にする」で確定すると含まれます。':'';
   $('absentWarn').hidden=!warn;text('absentWarn',warn);
