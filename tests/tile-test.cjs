@@ -11,6 +11,7 @@ const scene=`<!doctype html><html lang="ja"><title>Meet - tst-tile-abc</title><b
 <div id="call"><button aria-label="通話から退出"><i class="google-symbols notranslate">call_end</i></button>
 <button aria-label="マイクをオフにする">mic</button>
 <div id="grid">${tile('d1',names[0],'keep_outline')}${tile('d2',names[1],'frame_person')}${tile('d3',names[2],'keep_outline')}
+<div class="tile" data-participant-id="d7"><div class="share"><button aria-label="ズームイン"><span>ズームイン</span></button><span dir="auto">ズームイン</span></div></div>
 <div class="tile" data-participant-id="d9"><div class="name" style="display:none"><span class="notranslate">${names[2]}</span></div><div class="notranslate">他 4 人</div></div></div>
 <aside id="panel" hidden data-panel-id="1" aria-label="ユーザー一覧"><div role="list">${row('d1',names[0])}${row('d2',names[1])}${row('d3',names[2])}${row('d4','小川ひなた')}</div></aside></div>
 <script>
@@ -32,13 +33,17 @@ try{
   let rec=(await get())[0];
   assert.deepEqual(rec.people.map(x=>x.name),names);assert(!rec.full);
   console.log('PASS tile names without panel',rec.people.map(x=>x.name));
-  // 2. Chip sits in the top centre and folds after a few seconds.
+  // 2. Chip sits in the top centre, small and faint; the details (通信 first) show only on hover (0.9.9).
   const box=()=>p.locator('#tenko-status').boundingBox();
   let b=await box();
   assert(Math.abs(b.x+b.width/2-600)<2 && b.y<20,'chip at top centre '+JSON.stringify(b));
-  const wide=b.width;await sleep(5600);b=await box();
-  assert(b.width<wide && b.width<110,'chip folds '+wide+' -> '+b.width);
-  console.log('PASS chip top centre, folded width',Math.round(b.width));
+  assert(b.width<110,'folded from the start '+b.width);
+  const chipText=()=>p.evaluate(()=>document.querySelector('#tenko-status').getBoundingClientRect().width);
+  await p.mouse.move(b.x+b.width/2,b.y+b.height/2);await sleep(300);
+  const wide=await chipText();assert(wide>b.width+60,'hover opens '+b.width+' -> '+wide);
+  await p.mouse.move(600,600);await sleep(300);b=await box();
+  assert(b.width<110,'folds again when the mouse leaves '+b.width);
+  console.log('PASS chip top centre, details on hover only, folded width',Math.round(b.width));
   // 3. Drag to the lower left; position persists in storage.
   await p.mouse.move(b.x+b.width/2,b.y+b.height/2);await p.mouse.down();
   await p.mouse.move(200,500,{steps:8});await p.mouse.up();await sleep(400);

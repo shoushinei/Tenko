@@ -26,7 +26,7 @@ try{
     (function walk(n){if(n.nodeType===3&&n.nodeValue.trim())found.push(n.nodeValue);for(const k of [...(n.children||[]),...(n.shadowRoots||[])])walk(k)})(root);
     return found.join('\n');
   };
-  assert.match(await texts(),/記録中/);
+  assert.match(await texts(),/[●⚠] \d+/,'folded chip');await p.hover('#tenko-status');await sleep(200);assert.match(await texts(),/記録中/);
   console.log('PASS recording before reload');
   // Reload the extension (what 「再読み込み」 in chrome://extensions does). The tab keeps the old copy.
   await sw.evaluate(()=>chrome.runtime.reload()).catch(()=>{});await sleep(2500);

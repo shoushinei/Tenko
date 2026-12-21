@@ -115,4 +115,11 @@ t('a single misread name does not rename a known participant',()=>{
   sample('森川拓');assert.equal(s.people[0].name,'森川拓','a real rename is taken after 4 readings in a row');
   assert.equal(s.people.length,1);
 });
+// 0.9.9: 「ズームイン」 (the zoom button of a shared screen) was saved as a screen-only person.
+t('Meet control words are not people, also in records saved before the fix',()=>{
+  const r=rec([person('水野花蓮','a'),person('ズームイン','z'),person('Zoom in','')],[dev('a','水野花蓮')]);
+  const {people,info}=mergePeople(r);
+  assert.deepEqual(people.map(p=>p.name),['水野花蓮']);assert.equal(info.ui,2);assert.equal(info.screenOnly,0);
+  assert.deepEqual(mergePeople(rec([person('ズームイン','z'),person('森川拓','b')],null)).people.map(p=>p.name),['森川拓'],'screen only');
+});
 console.log(n+' merge tests passed');

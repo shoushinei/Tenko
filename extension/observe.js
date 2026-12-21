@@ -22,7 +22,16 @@ const trimName=v=>String(v||'').replace(/[\u200b\u200e\u200f\ufeff]/g,'').trim()
 function valid(v){
   return v && v.length<=110 && !/[\r\n]/.test(v) && !iconWord.test(v) &&
     !/^(?:他\s*[0-9０-９]+\s*人|and [0-9]+ (?:more|others?)|[0-9]+ (?:more|others?)|\+[0-9]+)$/i.test(v) &&
+    !/^(?:ズームイン|ズームアウト|拡大|縮小|全画面(?:表示)?(?:を終了)?|フルスクリーン|画面に合わせる|元のサイズ|固定を解除|固定する|ピン留め|レイアウトを変更|表示を切り替え|字幕|発表中|プレゼンテーション(?:中)?|zoom in|zoom out|reset zoom|full ?screen|exit full ?screen|fit to (?:screen|frame)|change layout|presenting|captions)$/i.test(v) &&
     !/^(?:true|false|null|undefined|参加者|ユーザー|会議の主催者|主催者|ゲスト|ミュート|あなたの画面|画面共有|その他のオプション|会議の詳細|会議ツール|everyone|more_vert|people|mic_off|mic|person|guest|host|meeting host|in call|more options|presentation|presentation screen|pin|unpin|videocam_off|音声|[0-9]+ 人|[0-9]+)$/i.test(v);
+}
+// A tile's own text without its buttons (a shared screen's tile has 「ズームイン」 etc.).
+function textWithoutButtons(el,isRow){
+  const text=el.innerText||'';
+  if(isRow||!el.querySelector('button,[role="button"]'))return text;
+  // Cut each button's text out (it may share a line with other inline text) and break the line there.
+  const parts=Array.from(el.querySelectorAll('button,[role="button"]')).flatMap(b=>(b.innerText||'').split('\n').map(v=>v.trim())).filter(Boolean);
+  return parts.reduce((t,v)=>t.split(v).join('\n'),text);
 }
 // Text of an element without the icon glyphs nested in it.
 function textOf(x){
@@ -46,6 +55,9 @@ function nameOf(el,isRow){
       if(x.closest(iconSel))continue;
       // Tiles: only a name that is on screen. A reused tile can keep a hidden label of someone else.
       if(!isRow&&x!==el&&!visible(x))continue;
+      // Tiles: a label inside one of the tile's own buttons (ズームイン, pin, more options …) is not a name.
+      const control=x.closest('button,[role="button"]');
+      if(!isRow&&control&&control!==el&&el.contains(control))continue;
       const v=trimName(x.dataset.participantName||x.dataset.selfName||x.dataset.displayName||textOf(x));
       if(valid(v))return v;
     }
@@ -57,7 +69,7 @@ function nameOf(el,isRow){
   if(valid(aria) && !/(?:ミュート|固定|mute|options|pin |participants|参加者|動画|video|その他|操作)/i.test(aria))
     return trimName(aria.split(/[,、]\s*(?:microphone|カメラ|マイク|meeting host|主催者|you|あなた)/i)[0]);
   if (isRow || el.matches(idSel)) {
-    const lines=(el.innerText||'').split('\n').map(trimName);
+    const lines=textWithoutButtons(el,isRow).split('\n').map(trimName);
     return lines.find(x=>valid(x)&& !/(?:Google Meet|を固定|その他の操作|_off$|^more_|^keyboard_|^keep_|^push_pin|^radio_button|^volume_|^present_to_all|^映像を|ミュート解除)/i.test(x))||'';
   }
   return '';
@@ -121,14 +133,14 @@ function send(m){
   }
   return Promise.reject(Error('Tenko was reloaded'));
 }
-// Small status chip: top centre by default (Meet's header band is empty there), folds to "● 9/12"
-// a few seconds after each change, expands on hover, and can be dragged anywhere (position is kept).
-let place=null,detail='',short='',shownAt=0,foldTimer=0;
+// Small status chip: top centre by default (Meet's header band is empty there). Always folded and faint
+// ("● 19/20名"); the details show only while the mouse is on it. Can be dragged anywhere (position is kept).
+let place=null,detail='',short='';
 const CHIP='button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:6px;max-width:min(560px,80vw);'+
   'height:28px;padding:0 12px;border-radius:14px;font:600 12px/28px system-ui,sans-serif;color:#fff;cursor:pointer;'+
   'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 1px 6px #0004;border:1px solid #ffffff40;'+
-  'touch-action:none;user-select:none;opacity:.92;transition:opacity .2s}'+
-  'button.fold{opacity:.72;padding:0 10px}button:hover{opacity:1}button.drag{cursor:grabbing}';
+  'touch-action:none;user-select:none;opacity:.95;transition:opacity .2s}'+
+  'button.fold{opacity:.45;padding:0 10px;box-shadow:none}button.fold.warn{opacity:.8}button:hover{opacity:1}button.drag{cursor:grabbing}';
 function applyPlace(){
   if(!host)return;
   if(place){
@@ -139,7 +151,7 @@ function applyPlace(){
 }
 function paint(){
   if(!chip)return;
-  const open=chip.matches(':hover')||Date.now()-shownAt<5000;
+  const open=chip.matches(':hover')||chip.classList.contains('drag');
   chip.classList.toggle('fold',!open);
   const v=open?detail:short;
   if(chip.textContent!==v)chip.textContent=v;
@@ -186,10 +198,6 @@ function makeChip(){
 addEventListener('resize',applyPlace);
 function status(str,ok,brief=str){
   if(!host?.isConnected)makeChip();
-  if(detail!==str || !ok!==chip.classList.contains('warn')){
-    shownAt=Date.now();
-    clearTimeout(foldTimer);foldTimer=setTimeout(paint,5100);
-  }
   detail=str;short=brief;
   chip.classList.toggle('warn',!ok);
   chip.style.background=ok?'#086553':'#9a4a0a';
@@ -256,7 +264,7 @@ function scan(){
     const n=data.rows.length,net=r.net??0,best=Math.max(n,net);
     const ok=data.full||(net>0&&(!data.expected||net>=data.expected));
     const count=best+(data.expected?'/'+data.expected:'')+'名';
-    const detail='画面 '+n+'名 ・ 通信 '+(r.net==null?'未受信':net+'名');
+    const detail='通信 '+(r.net==null?'未受信':net+'名')+' ・ 画面 '+n+'名';
     status(best?'● 記録中　'+count+'（'+detail+'）'+(ok?'':' ・ 参加者欄を開くと全員を確認できます'):
       '⚠ 取得 0名 ・ 参加者欄を開いてください（'+detail+'）',ok,(ok?'● ':'⚠ ')+count);
   }).catch(()=>{if(active&&!dead)status('⚠ 保存エラー ・ 履歴を確認',false,'⚠ エラー')}).finally(()=>pending=false);
