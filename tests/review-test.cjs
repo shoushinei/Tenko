@@ -109,14 +109,17 @@ async function download(a,click){
     assert.deepEqual(saved,[['石井 健太','野村','水野花蓮','欠席 太郎','王小明']]);
     console.log('PASS add to roster');
     // 0.9.3: a new roster gets a default name, so it can be saved without typing one.
+    // 0.9.13: the default name has today's date (local time).
+    const today=await a.evaluate(()=>{const d=new Date(),t=n=>String(n).padStart(2,'0');return '予定名簿 '+d.getFullYear()+'-'+t(d.getMonth()+1)+'-'+t(d.getDate())});
+    assert.match(today,/^予定名簿 \d{4}-\d{2}-\d{2}$/);
     await a.click('#manage');await a.selectOption('#editGroup','');
-    assert.equal(await a.inputValue('#groupName'),'予定名簿');
+    assert.equal(await a.inputValue('#groupName'),today);
     await a.fill('#groupName','');await a.fill('#rosterPaste','森川拓');
     await a.click('#rosterForm button[type=submit]');await a.waitForSelector('#editor',{state:'hidden'});
     await a.click('#manage');await a.selectOption('#editGroup','');
-    assert.equal(await a.inputValue('#groupName'),'予定名簿 (2)');
+    assert.equal(await a.inputValue('#groupName'),today+' (2)');
     const names=await c.serviceWorkers()[0].evaluate(async()=>Object.values((await chrome.storage.local.get('groups')).groups).map(g=>g.name).sort());
-    assert.deepEqual(names,['予定名簿','水曜定例']);
+    assert.deepEqual(names,[today,'水曜定例'].sort());
     console.log('PASS default roster name');
   });
 })().catch(e=>{console.error(e);process.exitCode=1});

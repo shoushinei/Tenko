@@ -438,6 +438,11 @@ function pastedRows(value){
   if(names.length>1&&/^(氏名|姓名|参加者名|名前)$/.test(names[0]))names.shift();
   return names.map(v=>newMember(v));
 }
+// Default name of a new roster: 「予定名簿 2026-12-22」 (today, local time), so the name tells when it was made.
+function datedName(){
+  const d=new Date(),two=n=>String(n).padStart(2,'0');
+  return '予定名簿 '+d.getFullYear()+'-'+two(d.getMonth()+1)+'-'+two(d.getDate());
+}
 // A roster name not used yet: base, base (2), base (3) …; except = the roster being edited.
 function freeName(base,except){
   const taken=new Set(groups().filter(r=>r.id!==except).map(r=>r.name));
@@ -448,7 +453,7 @@ function freeName(base,except){
 function fill(){
   ++loadNumber;
   const r=cache.groups?.[$('editGroup').value];
-  $('groupName').value=r?.name||freeName('予定名簿');$('upload').value='';
+  $('groupName').value=r?.name||freeName(datedName());$('upload').value='';
   $('default').checked=!r||r.id===cache.defaultRoster;$('delGroup').hidden=!r;
   showNames(r?.rows||[]);
   transferStatus();
@@ -458,7 +463,7 @@ function editor(fresh){
   fill();$('editor').showModal();
 }
 function draft(){
-  const name=checkName($('groupName').value.trim()||freeName('予定名簿',$('editGroup').value));
+  const name=checkName($('groupName').value.trim()||freeName(datedName(),$('editGroup').value));
   const area=$('rosterPaste');if(area?.value.trim())for(const r of pastedRows(area.value)){draftRows.push(r);addedKeys.add(r.key)}
   const rows=named().map(r=>({...r,name:checkName(r.name),aliases:[...new Set(r.aliases.map(v=>v.trim()).filter(Boolean))]}));
   if(!rows.length)throw Error('氏名を入力してください。');
@@ -501,7 +506,7 @@ $('upload').onchange=async e=>{
         '・そのまま '+(rows.length-added.length)+'名。別名は残しています。「保存して使用」で反映します（閉じれば取り消し）。');
       return;
     }
-    $('groupName').value=freeName(result.name||'予定名簿');
+    $('groupName').value=freeName(result.name||datedName());
     $('default').checked=!cache.defaultRoster;
     $('delGroup').hidden=true;
     showNames(result.rows);

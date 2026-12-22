@@ -1,6 +1,6 @@
 {
   "name": "tenko",
-  "version": "0.9.12",
+  "version": "0.9.13",
   "private": true,
   "license": "MIT",
   "description": "Chrome extension that records Google Meet participants locally and checks them against a roster to list attendees and absentees.",
