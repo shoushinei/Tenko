@@ -122,4 +122,14 @@ t('Meet control words are not people, also in records saved before the fix',()=>
   assert.deepEqual(people.map(p=>p.name),['水野花蓮']);assert.equal(info.ui,2);assert.equal(info.screenOnly,0);
   assert.deepEqual(mergePeople(rec([person('ズームイン','z'),person('森川拓','b')],null)).people.map(p=>p.name),['森川拓'],'screen only');
 });
+// 0.9.14: 「新しいウィンドウで開く」 (a tooltip on a shared screen) was saved as a screen-only person.
+t('tooltip texts are not people; names that merely contain such words stay',()=>{
+  const words=['新しいウィンドウで開く','新しいタブで開く','Open in new window','Open in a new tab','ピクチャー イン ピクチャー','ピクチャーインピクチャーで開く','Picture-in-picture'];
+  const {people,info}=mergePeople(rec([person('水野花蓮','a'),...words.map((w,i)=>person(w,'w'+i))],[dev('a','水野花蓮')]));
+  assert.deepEqual(people.map(p=>p.name),['水野花蓮']);assert.equal(info.ui,words.length);
+  assert.deepEqual(mergePeople(rec([person('新井 開','b'),person('Newman Open','c')],null)).people.map(p=>p.name),['新井 開','Newman Open']);
+  // The screen reading (observe.js) and the saved-record filter (merge.js) use the same words.
+  const src=f=>require('fs').readFileSync(require('path').join(__dirname,'../extension',f),'utf8').match(/\/\^\(\?:ズームイン.*?\$\/i/)[0];
+  assert.equal(src('observe.js'),src('merge.js'));
+});
 console.log(n+' merge tests passed');

@@ -64,8 +64,8 @@ function netPersons(devices,s){
 // Returns {people, info}. A person seen on screen keeps the screen key, so earlier manual decisions still
 // apply; a person only the network saw is keyed "net:<first device id>".
 // Words of Meet's own controls that the screen reading once took for names (0.9.8: 「ズームイン」, the zoom
-// button of a shared screen). Dropped from screen-only entries, also in records saved before the fix.
-const uiText=/^(?:ズームイン|ズームアウト|拡大|縮小|全画面(?:表示)?(?:を終了)?|フルスクリーン|画面に合わせる|元のサイズ|固定を解除|固定する|ピン留め|レイアウトを変更|表示を切り替え|字幕|発表中|プレゼンテーション(?:中)?|zoom in|zoom out|reset zoom|full ?screen|exit full ?screen|fit to (?:screen|frame)|change layout|presenting|captions)$/i;
+// button of a shared screen; 0.9.13: 「新しいウィンドウで開く」, its tooltip). Dropped from screen-only entries, also in records saved before the fix.
+const uiText=/^(?:ズームイン|ズームアウト|拡大|縮小|全画面(?:表示)?(?:を終了)?|フルスクリーン|画面に合わせる|元のサイズ|固定を解除|固定する|ピン留め|レイアウトを変更|表示を切り替え|字幕|発表中|プレゼンテーション(?:中)?|zoom in|zoom out|reset zoom|full ?screen|exit full ?screen|fit to (?:screen|frame)|change layout|presenting|captions|(?:新しい|別の)(?:ウィンドウ|ウインドウ|タブ)(?:で|に)(?:開く|表示)|ピクチャー?[\s・-]*イン[\s・-]*ピクチャー?(?:で開く)?|open (?:in )?(?:a )?new (?:window|tab)|pop ?out|picture[- ]in[- ]picture)$/i;
 function mergePeople(s,useNet=true){
   const screen=s.people||[];
   const devices=Object.values(s.net?.devices||{});

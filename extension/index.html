@@ -12,7 +12,7 @@
 <header><div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#3C3489"/><circle cx="14" cy="12" r="3.6" fill="#fff"/><path d="M8.5 27v-4.5a5.5 5.5 0 0 1 11 0V27z" fill="#fff"/><path d="M19.5 17.5L23.5 6" stroke="#FAC775" stroke-width="2.8" stroke-linecap="round"/><circle cx="23.8" cy="5.6" r="2.2" fill="#FAC775"/></svg>Tenko</div>
 <span class="subtitle">点呼・出欠</span><span class="spacer"></span><small>このブラウザに保存</small>
 <a class="helpLink" id="help" href="使い方.html" target="_blank" rel="noopener"><span aria-hidden="true">?</span>使い方</a>
-<button id="manage">予定名簿を管理</button></header>
+<button id="prefs">設定</button><button id="manage">予定名簿を管理</button></header>
 <div class="shell">
 <aside><div class="line"><h2>会議履歴</h2><span id="num"></span><span class="spacer"></span><details class="menu" id="historyTools"><summary aria-label="会議履歴の操作">…</summary><div class="menuList"><button id="importMeetings">記録を取り込む（.json）</button><button id="exportAll">すべての記録を書き出す</button></div></details></div>
 <input type="file" id="meetingFile" hidden accept=".json" multiple>
@@ -87,6 +87,11 @@
 <label for="absentText">コピーする内容（直接編集もできます）</label>
 <textarea id="absentText" rows="8" spellcheck="false"></textarea>
 <div class="line"><span id="absentCount" class="note"></span><span class="spacer"></span><button type="button" id="doCopyAbsent" class="primary">コピー</button></div>
+</dialog>
+<dialog id="prefsDialog">
+<div class="line"><h2>設定</h2><span class="spacer"></span><button type="button" data-close>閉じる</button></div>
+<label class="check"><input type="checkbox" id="showChip">Meet の画面に人数を表示する（● 9/12名）</label>
+<p class="note">オフにしても記録は続きます。会議中の人数は、Chrome のツールバーにある Tenko のアイコンの数字で確認できます。変更は数秒で会議中の画面にも反映されます。<br>記録が止まったとき（Tenko の更新後など）だけは、お知らせを表示します。</p>
 </dialog>
 <output id="toast" hidden></output>
 </body></html>

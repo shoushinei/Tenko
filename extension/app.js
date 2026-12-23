@@ -663,6 +663,8 @@ click('att',()=>{mode='att';render()});
 document.addEventListener('click',e=>{for(const m of document.querySelectorAll('details.menu[open]'))if(!m.contains(e.target)||e.target.closest('.menuList button'))m.open=false});
 click('netTab',()=>{mode='net';render()});click('cmp',()=>{mode='cmp';filter=null;render()});
 click('manage',()=>editor(false));click('newRoster',()=>editor(true));click('startRoster',()=>editor(true));
+click('prefs',()=>{$('showChip').checked=!cache.chipHidden;$('prefsDialog').showModal()});
+$('showChip').onchange=()=>db.set({chipHidden:!$('showChip').checked});
 $('find').oninput=nav;
 for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>b.closest('dialog').close();
 chrome.storage.onChanged.addListener((changes,area)=>{

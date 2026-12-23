@@ -12,6 +12,9 @@ const scene=`<!doctype html><html lang="ja"><title>Meet - tst-tile-abc</title><b
 <button aria-label="マイクをオフにする">mic</button>
 <div id="grid">${tile('d1',names[0],'keep_outline')}${tile('d2',names[1],'frame_person')}${tile('d3',names[2],'keep_outline')}
 <div class="tile" data-participant-id="d7"><div class="share"><button aria-label="ズームイン"><span>ズームイン</span></button><span dir="auto">ズームイン</span></div></div>
+<div class="tile" data-participant-id="d8"><div class="share"><button aria-label="新しいウィンドウで開く"><i class="google-symbols notranslate">open_in_new</i></button><div role="tooltip"><span dir="auto">新しいウィンドウで開く</span></div></div></div>
+<div class="tile" data-participant-id="d6"><div class="share"><button aria-label="未知の操作"><i class="google-symbols notranslate">tune</i></button><span dir="auto">未知の操作</span></div></div>
+<div class="tile" data-participant-id="d5"><div class="share"><div role="tooltip"><span dir="auto">別の説明文</span></div></div></div>
 <div class="tile" data-participant-id="d9"><div class="name" style="display:none"><span class="notranslate">${names[2]}</span></div><div class="notranslate">他 4 人</div></div></div>
 <aside id="panel" hidden data-panel-id="1" aria-label="ユーザー一覧"><div role="list">${row('d1',names[0])}${row('d2',names[1])}${row('d3',names[2])}${row('d4','小川ひなた')}</div></aside></div>
 <script>

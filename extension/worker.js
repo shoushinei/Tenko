@@ -56,6 +56,9 @@ async function receive(m,sender){
   if(!sender.url.startsWith('https://meet.google.com/'))return;
   if(m.type==='net'){
     // Meet's own participant updates. Buffer until the DOM side has opened the meeting record.
+    // The user ended the recording of this call (same page): keep nothing more of it.
+    const off=await read('quit:'+tab,transient);
+    if(off && off===sender.documentId)return;
     const s=await current(tab);
     if(s && !s.end && s.code===m.code){ingestNet(s,m);await db.set({[rec(s.id)]:s});return}
     const key='netbuf:'+tab,buf=await read(key,transient);
@@ -64,13 +67,21 @@ async function receive(m,sender){
     return;
   }
   if(m.type==='pos'){
-    if(!('place' in m))return {place:await read('chipPlace')||null};
+    if(!('place' in m))return {place:await read('chipPlace')||null,hidden:!!await read('chipHidden')};
     const p=m.place;
     if(p && [p.x,p.y].every(v=>Number.isFinite(v)&&v>=0&&v<=1))await db.set({chipPlace:{x:p.x,y:p.y}});
     else await db.remove('chipPlace');
     return;
   }
+  if(m.type==='chip'){await db.set({chipHidden:!!m.hidden});return}
+  if(m.type==='resume')return void await transient.remove('quit:'+tab);
   let s=await current(tab);
+  if(m.type==='quit'){
+    await transient.set({['quit:'+tab]:sender.documentId});
+    await transient.remove('netbuf:'+tab);
+    if(s && s.doc===sender.documentId)await closeCall(tab,s,now,'途中で終了',false);
+    return;
+  }
   if(m.type==='open') return void await show(s?.id);
   if(m.type==='sample'){
     if(s && (s.code!==m.code || (s.suspend && now-s.suspend>20000))){
@@ -94,8 +105,11 @@ async function receive(m,sender){
     ingest(s,m,now);
     await db.set({[rec(s.id)]:s});
     await transient.set({[live(tab)]:s.id});
-    await badge(tab,m.rows.length?String(m.rows.length):'!',m.full?'#087860':'#a76411');
-    return {id:s.id,total:s.people.length,net:s.net?netPresent(s.net):null};
+    // The toolbar badge counts like the display in Meet (the larger of screen and network), so it can stand in
+    // for it when that display is hidden.
+    const net=s.net?netPresent(s.net):null,best=Math.max(m.rows.length,net??0);
+    await badge(tab,best?String(best):'!',m.full||(net>0&&(!m.expected||net>=m.expected))?'#087860':'#a76411');
+    return {id:s.id,total:s.people.length,net,hidden:!!await read('chipHidden')};
   }
   if(!s || s.doc!==sender.documentId) return;
   if(m.type==='leave') await closeCall(tab,s,m.at>=s.last&&m.at<=now?m.at:now,'退出');
@@ -113,6 +127,7 @@ chrome.action.onClicked.addListener(t=>serial(async()=>show((await current(t.id)
 chrome.tabs.onRemoved.addListener((id,info)=>serial(async()=>{
   const s=await current(id);
   await closeCall(id,s,s?.suspend||Date.now(),'タブ終了',!info.isWindowClosing);
+  await transient.remove(['quit:'+id,'netbuf:'+id]);
 }));
 chrome.tabs.onUpdated.addListener((id,change)=>{
   if(change.status!=='complete')return;
