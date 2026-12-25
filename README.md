@@ -40,6 +40,8 @@ Google Meet の参加者を端末内に記録し、予定名簿と照合して�
 
 既に別の場所のフォルダー（旧 MeetRoll など）を読み込んで使っている場合は、**そのフォルダーに `extension/` の中身を上書き**して「再読み込み」を押してください。読み込む場所を変えると拡張機能の ID が変わり、履歴と名簿が引き継がれません。
 
+配布用 ZIP は、`manifest.json` に公開鍵（`key`）を入れて ID を固定しています（1.0.0 以降）。ZIP の版はフォルダーを移してもデータが残りますが、`extension/` を直接読み込んだ版とは別の拡張機能として扱われます。
+
 ## テスト
 
 Node.js 18 以降が必要です。
@@ -50,7 +52,7 @@ npx playwright-core install chromium
 npm test
 ```
 
-- `npm test` で全テスト（単体 2 本＋ブラウザ 11 本、約 4 分）を順に実行し、最後に結果をまとめて表示します
+- `npm test` で全テスト（単体 3 本＋ブラウザ 11 本、約 4 分）を順に実行し、最後に結果をまとめて表示します
 - 1 本だけ実行：`node tests/run-all.cjs net`
 - ブラウザ不要の単体テストだけ：`npm run test:unit`
 - 使う Chromium は `CHROME_PATH` → `tests/browsers/chromium-*/` → Playwright でインストールしたものの順に探します
@@ -74,7 +76,7 @@ npm test
 npm run zip
 ```
 
-`dist/Tenko-v<バージョン>.zip` ができます（中身は `Tenko/` フォルダー（`LICENSE.txt` を含む）と `はじめに.txt`）。ZIP はリポジトリに入れません。
+`dist/Tenko-v<バージョン>.zip` ができます（中身は `Tenko/` フォルダー（`LICENSE.txt` を含む）と `はじめに.txt`）。ZIP はリポジトリに入れません。拡張機能の ID を決める公開鍵は `scripts/build-zip.cjs` にあります。**変えると利用者のデータが引き継がれなくなるため、変更しないでください**（`zip-test` で確認しています）。
 
 ## リリースの手順
 

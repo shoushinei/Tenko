@@ -6,7 +6,7 @@
   "description": "Chrome extension that records Google Meet participants locally and checks them against a roster to list attendees and absentees.",
   "scripts": {
     "test": "node tests/run-all.cjs",
-    "test:unit": "node tests/merge-test.cjs && node tests/meetings-unit-test.cjs",
+    "test:unit": "node tests/merge-test.cjs && node tests/meetings-unit-test.cjs && node tests/zip-test.cjs",
     "zip": "node scripts/build-zip.cjs",
     "icons": "node scripts/make-icons.cjs"
   },
