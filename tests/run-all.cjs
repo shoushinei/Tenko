@@ -7,7 +7,10 @@ const results=[];
 for(const t of list){
   const start=Date.now();
   console.log(`\n── ${t} ──`);
-  const r=spawnSync(process.execPath,[path.join(__dirname,t+'.cjs')],{stdio:'inherit',timeout:300000});
+  const r=spawnSync(process.execPath,[path.join(__dirname,t+'.cjs')],{stdio:['inherit','inherit','pipe'],encoding:'utf8',timeout:300000});
+  process.stderr.write(r.stderr||'');
+  // On GitHub: show the reason on the run's page (the full log needs a sign-in).
+  if(r.status!==0&&process.env.GITHUB_ACTIONS)console.log('::error title='+t+'::'+(r.stderr||'exit '+r.status+' '+(r.signal||'')).slice(0,900).replace(/%/g,'%25').replace(/\r?\n/g,'%0A'));
   results.push([t,r.status===0,((Date.now()-start)/1000).toFixed(1)+'s']);
 }
 console.log('\n結果');

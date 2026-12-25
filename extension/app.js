@@ -30,7 +30,7 @@ function note(msg,ms=3500){
   $('toast').hidden=false;text('toast',msg);clearTimeout(toastTimer);
   toastTimer=setTimeout(()=>$('toast').hidden=true,ms);
 }
-async function save(values){await db.set(values);Object.assign(cache,values);render()}
+async function save(values){await db.set(values);Object.assign(cache,values);refresh()}
 function select(id){
   chosen=id;modeFor=null;filter=null;
   history.replaceState(null,'','#'+id);
@@ -705,7 +705,7 @@ chrome.storage.onChanged.addListener((changes,area)=>{
 });
 // During a call the record changes every few seconds. Redrawing replaces the buttons, so it waits while the
 // mouse is pressed (the click would be lost) and gives the keyboard focus back to the same button.
-let pressed=false,due=false;
+let pressed=false,due=false,release=0;
 function refresh(){
   if(pressed){due=true;return}
   const list=()=>[...document.querySelectorAll('#report button')],was=document.activeElement,i=list().indexOf(was);
@@ -713,11 +713,11 @@ function refresh(){
   const now=list()[i];
   if(i>=0&&!was.isConnected&&now?.textContent===was.textContent)now.focus({preventScroll:true});
 }
-addEventListener('pointerdown',()=>{pressed=true},true);
-for(const type of ['pointerup','pointercancel','blur'])addEventListener(type,()=>setTimeout(()=>{
+addEventListener('pointerdown',()=>{pressed=true;clearTimeout(release)},true);
+for(const type of ['pointerup','pointercancel','blur'])addEventListener(type,()=>{clearTimeout(release);release=setTimeout(()=>{
   pressed=false;
   if(due){due=false;if(!document.querySelector('dialog[open]'))refresh()}
-}),type!=='blur');
+})},type!=='blur');
 for(const d of document.querySelectorAll('dialog'))d.onclose=render;
 window.onunhandledrejection=e=>note('操作を完了できませんでした。'+e.reason.message);
 document.addEventListener('DOMContentLoaded',async()=>{

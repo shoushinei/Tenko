@@ -69,6 +69,13 @@ const until=(a,k,n)=>a.waitForFunction(([k,n])=>[...document.querySelectorAll('#
     await a.keyboard.press('Escape');await until(a,'未照合',3);
     await b.focus();await p.evaluate(()=>join('原田 芽衣'));await until(a,'未照合',4);
     assert.equal(await a.evaluate(()=>document.activeElement.textContent),'判定を修正');
+    // Also when the redraw comes from the app's own save, finished while the next button is already pressed.
+    await a.evaluate(()=>{const set=db.set.bind(db);db.set=async v=>{await set(v);await new Promise(r=>setTimeout(r,700))}});
+    a.once('dialog',d=>d.accept());await row(a,'森川拓').getByRole('button',{name:'欠席にする'}).click();await until(a,'欠席',3);
+    await filter(a,'欠席');const c1=await row(a,'森川拓').getByRole('button',{name:'判定を修正'}).boundingBox();
+    await a.mouse.move(c1.x+8,c1.y+8);await a.mouse.down();await sleep(1200);await a.mouse.up();
+    assert(await a.locator('#choice').isVisible(),'click survives a save that finishes late');
+    await a.keyboard.press('Escape');await row(a,'森川拓').getByRole('button',{name:'欠席を取り消す'}).click();await until(a,'未参加',1);await sleep(900);
     console.log('PASS clicks and focus survive live updates');
     // Saving another roster while this meeting is shown must not throw away its decisions unasked.
     await a.click('#manage');await a.selectOption('#editGroup','g2');
