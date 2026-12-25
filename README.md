@@ -3,7 +3,7 @@
 Google Meet の参加者を端末内に記録し、予定名簿と照合して出席者・欠席者を確認する Chrome 拡張機能（Manifest V3）です。旧名は MeetRoll です。
 
 - **画面と通信の両方から記録**します。画面では Meet の参加者欄と映像タイルを、通信では Meet が受け取る参加者の通知を読みます。どちらか一方で参加を確認できた人を出席にします
-- **名簿との照合**：空白・かなの読み・異体字などの表記ゆれを調整し、出席・要確認・欠席候補に分けます
+- **名簿との照合**：空白・かなの読み・異体字などの表記ゆれを調整し、出席・要確認・欠席候補に分けます。欠席は会議の後でも、会議中でも確定できます
 - **会議記録の移行**：記録済みの会議をファイルに書き出し、別の PC で取り込めます
 - **結果の出力**：出席者のコピー（`A、B、C　計3+2名 Dさん、Eさん`）、欠席者のコピー、CSV・Excel・PDF
 - **外部に送信しません**。記録と名簿はその Chrome プロフィールの中だけに保存します。Google アカウントの追加設定も不要です
@@ -50,7 +50,7 @@ npx playwright-core install chromium
 npm test
 ```
 
-- `npm test` で全テスト（単体 2 本＋ブラウザ 9 本、約 2 分）を順に実行し、最後に結果をまとめて表示します
+- `npm test` で全テスト（単体 2 本＋ブラウザ 11 本、約 4 分）を順に実行し、最後に結果をまとめて表示します
 - 1 本だけ実行：`node tests/run-all.cjs net`
 - ブラウザ不要の単体テストだけ：`npm run test:unit`
 - 使う Chromium は `CHROME_PATH` → `tests/browsers/chromium-*/` → Playwright でインストールしたものの順に探します
@@ -81,7 +81,7 @@ npm run zip
 1. `extension/manifest.json` と `package.json` の `version` を上げます
 2. `CHANGELOG.md`、`extension/はじめに.txt`、`extension/使い方.html` の版数と変更点を更新します
 3. `npm test` が全件成功することを確認し、コミットします
-4. `v0.9.6` のようなタグを付けて push します（`git tag -a v0.9.6 -m "Tenko 0.9.6"`、`git push origin v0.9.6`）
+4. `v1.0.0` のようなタグを付けて push します（`git tag -a v1.0.0 -m "Tenko 1.0.0"`、`git push origin v1.0.0`）
 5. GitHub Actions の `release` が全テストを実行し、ZIP を添付した**下書き**の Release を作ります。リリースノートは `CHANGELOG.md` のその版の項目と導入・更新の手順です
 6. GitHub の Releases で下書きを確認し、「Publish release」を押します
 

@@ -44,4 +44,9 @@ t('decisions about network-only people are kept',()=>{
   assert.deepEqual(r.settings.choices,{b:'net:d2'});assert.equal(r.lost,0);
   assert.deepEqual(r.settings.omitExtra,['net:d2']);assert.deepEqual(r.settings.seenExtra,['net:d2']);
 });
+t('an absence confirmed during the call keeps the candidates known then',()=>{
+  const f=meetingFile([packMeeting(rec,{group:'g1',choices:{c:'absent',b:'absent'},early:{c:['k1','gone']}},groups)]);
+  const [r]=unpackMeetings(f,groups);
+  assert.deepEqual(r.settings.choices,{b:'absent',c:'absent'});assert.deepEqual(r.settings.early,{c:['k1']});
+});
 console.log(n+' meeting file tests passed');

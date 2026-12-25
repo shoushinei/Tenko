@@ -36,7 +36,7 @@
     <h2>技術資料</h2>
     <a href="#methods">記録の仕組み</a>
   </nav>
-  <div class="version">Tenko <span id="version">0.9.14</span>　／　Chrome 版<br><a href="https://github.com/shoushinei/Tenko" target="_blank" rel="noreferrer">GitHub</a></div>
+  <div class="version">Tenko <span id="version">1.0.0</span>　／　Chrome 版<br><a href="https://github.com/shoushinei/Tenko" target="_blank" rel="noreferrer">GitHub</a></div>
 </aside>
 <main>
 <div id="preinstall" class="tip local"><strong>ZIP を受け取った方へ</strong><p>これは説明ページです。拡張機能を使うには、まず <a href="#install">Chrome への追加手順</a> に沿って Tenko フォルダーを読み込んでください。</p></div>
@@ -71,11 +71,12 @@
     <li>帯が緑の「確認が終わりました」になったら完了<span>あとは<a href="#copy">コピー・出力</a>するだけです。</span></li>
   </ol>
   <p class="small">上の数字のカード（名簿の出席・要確認・欠席）を押しても、その一覧に移れます。会議中は欠席候補を「未参加」と表示し、色は付けません。</p>
+  <p class="tip"><b>会議中に欠席を確定したいとき</b>：「未参加」を選び、「欠席にする」を押します（まとめて確定もできます）。会議中であることを確認してから確定し、「欠席者をコピー」も使えるようになります。そのあと参加した人は<b>「要確認」に戻る</b>ので、「出席：表示名」か「欠席のまま」を選んでください。</p>
   <h3>判定ごとにすること</h3>
   <table class="states">
     <thead><tr><th>判定</th><th>意味</th><th>すること</th></tr></thead>
     <tbody>
-    <tr><th><span class="st bad">欠席候補</span></th><td>名簿にいるが、参加記録が見つからない人</td><td>「欠席にする」を押す。まとめて確定もできます</td></tr>
+    <tr><th><span class="st bad">欠席候補</span></th><td>名簿にいるが、参加記録が見つからない人</td><td>「欠席にする」を押す。まとめて確定もできます（会議中は「未参加」と表示）</td></tr>
     <tr><th><span class="st warn">要確認</span></th><td>名前が似ている参加者がいる人（読みが同じ・姓と名が逆・1文字違いなど）</td><td>正しい参加者の「出席：表示名」を押す。候補にいなければ「判定を修正」</td></tr>
     <tr><th><span class="st">未照合</span></th><td>参加したが、名簿にいない人</td><td>ふつうはそのまま。必要な人だけ「名簿に追加」か「照合から外す」</td></tr>
     <tr><th><span class="st good">出席</span></th><td>名簿の人と参加記録が結び付いた人</td><td>なし（間違いなら「紐付けを外す」）</td></tr>
@@ -102,7 +103,7 @@
   <h3>つくる</h3>
   <ol>
     <li>右上の「予定名簿を管理」を押します。</li>
-    <li>入力欄に、氏名を一人一行で貼り付けるか入力します。Excel の列もそのまま貼り付けられます。</li>
+    <li>入力欄に、氏名を一人一行で貼り付けるか入力します。Excel の列もそのまま貼り付けられます。Excel ファイルを取り込むときは、いちばん左のシートの「氏名」の列を読みます。</li>
     <li>「保存して使用」を押します。名簿名は最初から「予定名簿 2026-12-22」のように今日の日付入りで入っています（変更できます）。</li>
   </ol>
   <a class="action installed" href="index.html?open=roster">予定名簿を管理する →</a>

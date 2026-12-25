@@ -103,6 +103,23 @@ t('roster: reversed names, with or without a space',()=>{
     assert.equal(rel(a,b).state,'要確認',a+' / '+b);
   assert.equal(rel('LINMINGHAO','水野花蓮').state,'欠席候補');
 });
+// 1.0.0: decisions made during the call.
+t('a link to a network-only person survives when the screen sees that person later',()=>{
+  const s=rec([],[dev('b','Taku')]),rows=[{key:'r2',name:'森川拓'}],pick={r2:mergePeople(s).people[0].key};
+  assert.equal(pick.r2,'net:b');
+  const later=rec([person('Taku','b',10)],[dev('b','Taku')]),people=mergePeople(later).people;
+  assert.equal(people[0].key,'k:Taku:b');
+  assert.equal(ctx.compare({...later,people},{rows},pick).items[0].state,'出席');
+});
+t('absence confirmed during the call: kept, until someone who fits joins',()=>{
+  const rows=[{key:'r1',name:'水野 花蓮'},{key:'r2',name:'森川拓'}],pick={r2:'absent'};
+  const state=(devices,early,extra)=>{const s=rec([],devices,extra),m=ctx.compare({...s,people:mergePeople(s).people},{rows},pick,early);return [m.items[1].state,!!m.items[1].late]};
+  assert.deepEqual(state([dev('a','水野花蓮')],{r2:[]},{end:undefined}),['欠席',false]);
+  assert.deepEqual(state([dev('a','水野花蓮'),dev('b','森川拓')],{r2:[]},{end:undefined}),['要確認',true],'not silently absent');
+  assert.deepEqual(state([dev('a','水野花蓮'),dev('b','森川拓')],{r2:[]}),['要確認',true],'also after the call');
+  assert.deepEqual(state([dev('a','水野花蓮'),dev('b','森川拓')],{r2:['net:b']}),['欠席',false],'known when it was decided');
+  assert.deepEqual(state([dev('a','水野花蓮'),dev('b','森川拓')],{}),['欠席',false],'decided after the call: final');
+});
 // Screen record: one misread sample must not rename a person (track.js).
 t('a single misread name does not rename a known participant',()=>{
   const c2={crypto:{randomUUID:()=>Math.random().toString(36).slice(2)}};vm.createContext(c2);

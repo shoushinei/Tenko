@@ -109,7 +109,7 @@ function mergePeople(s,useNet=true){
     const names=[...o.devices].reverse().flatMap(d=>[d.name,...(d.names||[]).slice().reverse()]);
     const name=names[0]||mine[0]?.name||'';
     const all=[...names,...mine.map(p=>p.name)].filter((v,i,a)=>v&&a.indexOf(v)===i);
-    people.push({key:mine[0]?.key||'net:'+o.devices[0].id,ids:[...new Set([...mine.flatMap(p=>p.ids||[]),...o.devices.map(d=>'net:'+d.id)])],
+    people.push({key:mine[0]?.key||'net:'+o.devices[0].id,keys:[...mine.map(p=>p.key),...o.devices.map(d=>'net:'+d.id)],ids:[...new Set([...mine.flatMap(p=>p.ids||[]),...o.devices.map(d=>'net:'+d.id)])],
       name,altNames:all.filter(v=>v!==name),spans:unionSpans([...o.spans,...mine.flatMap(p=>p.spans)]),
       src:mine.length?'画面＋通信':'通信のみ',self:o.devices.some(d=>d.self)||mine.some(p=>p.self),
       visible:!s.end&&(o.devices.some(d=>d.state==='joined')||mine.some(p=>p.visible)),devices:o.devices.length});

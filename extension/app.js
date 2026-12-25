@@ -36,6 +36,8 @@ function select(id){
   history.replaceState(null,'','#'+id);
   render();
 }
+// Number of participants per stored record (a changed record is a new object).
+const headcount=new WeakMap();
 function nav(){
   const list=records(),q=$('find').value.toLowerCase();
   text('num',list.length+'件');$('history').replaceChildren();
@@ -43,7 +45,8 @@ function nav(){
     const a=entry;
     if(!(a.title+' '+a.code+' '+day(a.start)).toLowerCase().includes(q))continue;
     const b=button('',()=>select(a.id),'history'+(a.id===chosen?' selected':''));
-    const count=mergePeople(a).people.length;
+    if(!headcount.has(a))headcount.set(a,mergePeople(a).people.length);
+    const count=headcount.get(a);
     b.append(el('b',a.title),el('small',day(a.start)+'　'+time(a.start).slice(0,5)+'　'+count+'名'),
       el('small',!a.end?'● 記録中':a.reason==='手動保存'?'手動保存':a.code));
     $('history').append(b);
@@ -51,6 +54,10 @@ function nav(){
   if(!$('history').children.length)$('history').append(el('p',list.length?'検索結果がありません':'まだ会議はありません','note'));
 }
 function options(select,blank,selected){
+  // Unchanged: leave it, an open list would close (this runs every few seconds during a call).
+  const labels=[blank,...groups().map(groupLabel)].join('\n');
+  if(select.dataset.labels===labels&&select.options.length===groups().length+1&&groups().every((r,i)=>select.options[i+1].value===r.id)){select.value=selected||'';return}
+  select.dataset.labels=labels;
   select.replaceChildren(new Option(blank,''));
   for(const r of groups())select.add(new Option(groupLabel(r),r.id));
   select.value=selected||'';
@@ -74,7 +81,7 @@ function render(){
   const merged=mergePeople(raw);
   s={...raw,people:merged.people};mergeInfo=merged.info;
   g=cache.groups?.[groupId()];
-  match=g?compare(s,g,decisions()):null;
+  match=g?compare(s,g,decisions(),settings().early):null;
   // A meeting opens on 名簿照合 when it has a roster (that is what it is for), otherwise on 参加記録.
   if(modeFor!==chosen){modeFor=chosen;mode=g?'cmp':'att'}
   if(mode==='net'&&!s.net)mode='att';
@@ -83,11 +90,13 @@ function render(){
   text('title',s.title);text('eyebrow',(ended?'記録済み　/　'+s.reason:'● 記録中')+'　 ·　'+s.code);
   text('meta',day(s.start)+'　'+time(s.start)+' 〜 '+(ended?(day(s.start)===day(s.end)?'':day(s.end)+' ')+time(s.end):'現在')+'　　対象時間 '+dur((s.end||s.last)-s.start));
   const n=state=>match?.items.filter(x=>x.state===state).length;
+  const open=ended?'欠席候補':'未参加';
   // Cards double as shortcuts: each opens the list it counts.
   const go=(m,f)=>()=>{mode=m;filter=f;render()};
   const stat=g?[['記録した参加者',s.people.length,'参加記録を見る',go('att')],['名簿の出席',n('出席')+' / '+g.rows.length,'',go('cmp','出席')],
     ['要確認',n('要確認'),n('要確認')?'確認する':'',go('cmp','要確認'),n('要確認')?'todo':''],
-    ended?['欠席（確定）',n('欠席')+'名',n('欠席候補')?'ほかに欠席候補 '+n('欠席候補')+'名（未確定）':'未確定の欠席候補なし',go('cmp',n('欠席候補')?'欠席候補':'欠席'),n('欠席候補')?'todo bad':'']:['未参加',n('未参加'),'',go('cmp','未参加')]]:
+    // During the call people not there yet are 未参加; the card turns into the absence card once one is confirmed.
+    ended||n('欠席')?['欠席（確定）',n('欠席')+'名',n(open)?'ほかに'+open+' '+n(open)+'名（未確定）':ended?'未確定の欠席候補なし':'ほかに未参加の人はいません',go('cmp',n(open)?open:'欠席'),ended&&n(open)?'todo bad':'']:['未参加',n('未参加'),'',go('cmp','未参加')]]:
     [['記録した参加者',s.people.length,'',go('att')],['Meet の表示人数（最大）',s.peak||'—'],
      ['名簿照合','未設定','名簿を登録すると欠席者がわかります',()=>editor(true),'setup']];
   $('stats').replaceChildren(...stat.map(([k,v,sub,act,cls])=>{
@@ -125,18 +134,18 @@ function render(){
     options($('which'),'予定名簿を選択',g?.id);$('filters').replaceChildren();
     $('copy').disabled=!n('欠席');$('copyPresent').disabled=!g;
     // A greyed-out button says why, in a line under it.
-    const why=!g?'':!ended?'欠席者は会議が終わってから確定します。':n('欠席')?'':n('欠席候補')?'欠席者をコピーするには、まず欠席候補を確認して欠席を確定してください。':'欠席者はいません。';
+    const why=!g||n('欠席')?'':!ended&&n('未参加')?'欠席者をコピーするには、「未参加」の人を「欠席にする」で確定してください（会議中でも確定できます）。':n('欠席候補')?'欠席者をコピーするには、まず欠席候補を確認して欠席を確定してください。':'欠席者はいません。';
     $('copy').title=why;text('copyWhy',why);$('copyWhy').hidden=!why;
     exportRows=[];
     if(!g){
       table([],[],'「＋ 名簿」から氏名を貼り付けるか、登録済みの予定名簿を選んでください。');text('foot','');text('flow','');
     }else{
       // Participants no roster row took: 未照合, or 除外 once left out (also left out of 出席者をコピー).
-      const omit=omitted(),self=selfKeys(),seen=new Set(settings().seenExtra||[]);
+      const omit=omitted(),self=selfKeys(),seen=new Set(nowKeys(settings().seenExtra||[]));
       const list=[...match.items,...match.extra.map(p=>omit.has(p.key)?{p,state:'除外',reason:self.has(p.key)?'自分（自動で除外）':'照合から外した'}:
         {p,state:'未照合',reason:'名簿との対応なし'+(seen.has(p.key)?'（確認済み）':'')})];
       // Order of work: 欠席候補 and 要確認 first, then 未照合, a look at 出席, then copy or export.
-      const cats=['全員',ended?'欠席候補':'未参加','要確認','未照合','出席',ended?'欠席':'','除外','記録不足'].filter(k=>k&&(!['記録不足','除外'].includes(k)||list.some(x=>x.state===k)));
+      const cats=['全員',open,'要確認','未照合','出席','欠席','除外','記録不足'].filter(k=>!['記録不足','除外',ended?'':'欠席'].includes(k)||list.some(x=>x.state===k));
       const subset=k=>list.filter(x=>k==='全員'?!!x.a:x.state===k);
       const unseen=subset('未照合').filter(x=>!seen.has(x.p.key));
       const todo={'欠席候補':ended&&subset('欠席候補').length,'要確認':subset('要確認').length,'未照合':unseen.length};
@@ -147,15 +156,15 @@ function render(){
       $('flow').className='flow'+(left.length?'':' done');
       text('flow',left.length?'確認が必要：'+left.map(k=>k+' '+(k==='未照合'?unseen.length:subset(k).length)+'名').join(' → ')+'（色の付いた項目。確認すると色が消えます）':
         ended?'確認が終わりました。出席の一覧を確認して、「出席者をコピー」「欠席者をコピー」または CSV・Excel で出力してください。':
-        '会議中です。要確認はいつでも確定できます。欠席候補は会議が終わってから確認します。');
+        n('未参加')?'会議中です。未参加の人は会議が終わってから確認します。今の時点で欠席に確定することもできます（「未参加」→「欠席にする」）。':'会議中です。今の時点の確認は終わりました。このあと参加した人には、また色が付きます。');
       const unsure=subset('要確認'),plan=firstChoices(unsure);
       if(filter==='要確認'&&plan.length)$('filters').append(button('この '+plan.length+'名を第一候補で出席にする',async()=>{
         if(!confirm('次の組み合わせで出席にしますか？\n'+plan.map(([x,,name])=>x.a.name+' → '+name).join('\n')+(plan.length<unsure.length?'\n\n候補が重なる '+(unsure.length-plan.length)+'名はそのままにします。':'')+'\n\n表示名は別名として名簿に覚え、次回から自動で照合します。'))return;
         await decide(plan);note(plan.length+'名を出席にしました');
       },'good'));
-      const pending=subset('欠席候補');
-      if(ended&&filter==='欠席候補'&&pending.length)$('filters').append(button('この '+pending.length+'名をすべて欠席にする',async()=>{
-        if(!confirm('欠席候補の '+pending.length+'名をすべて欠席として確定しますか？\n'+pending.map(x=>x.a.name).join('、')))return;
+      const pending=subset(open);
+      if(filter===open&&pending.length&&s.people.length)$('filters').append(button('この '+pending.length+'名をすべて欠席にする',async()=>{
+        if(!(ended?confirm('欠席候補の '+pending.length+'名をすべて欠席として確定しますか？\n'+pending.map(x=>x.a.name).join('、')):sureNow(pending)))return;
         await decide(pending.map(x=>[x,'absent']));note(pending.length+'名を欠席にしました');
       },'quick'));
       // 未照合 is usually left as it is: one button marks it checked. Changes are per row, on purpose.
@@ -171,11 +180,14 @@ function render(){
         return [name,x.p?.name||x.choices?.map(c=>c.p.name).join('、')||'—',pill(x.state),reasonOf(x),x.a?rowActions(x):extraActions(x)];
       }),'この条件に該当する人はいません');
       exportRows=[[...heads,'取得元','ID','所属','予定名簿'],...view.map(x=>[x.a?.name,x.p?.name,x.state,x.reason,x.p?.src||'',x.a?.num,x.a?.dept,g.name])];
-      text('foot','予定名簿 '+g.rows.length+'名 ＋ 未照合の参加記録 '+subset('未照合').length+'件'+(subset('除外').length?'（除外 '+subset('除外').length+'件）':'')+'。要確認は「出席：表示名」、欠席候補は「欠席にする」、未照合は「名簿に追加」「照合から外す」の1クリックで処理できます（「出席」「欠席」「除外」から取り消し可）。コピーは確定した欠席者のみ、ファイル出力は表示中の行が対象です。');
+      text('foot','予定名簿 '+g.rows.length+'名 ＋ 未照合の参加記録 '+subset('未照合').length+'件'+(subset('除外').length?'（除外 '+subset('除外').length+'件）':'')+'。要確認は「出席：表示名」、'+open+'は「欠席にする」、未照合は「名簿に追加」「照合から外す」の1クリックで処理できます（「出席」「欠席」「除外」から取り消し可）。コピーは確定した欠席者のみ、ファイル出力は表示中の行が対象です。');
     }
   }
   for(const id of ['csv','excel','pdf'])$(id).disabled=exportRows.length<=1;
 }
+// Absences during the call: asked every time, because people may still join.
+const sureNow=items=>confirm('まだ会議中です。今の時点で、次の '+items.length+'名を欠席に確定していいですか？\n'+items.map(x=>x.a.name).join('、')+
+  '\n\nこのあと参加した場合は「要確認」に出るので、出席に直せます。');
 const reasonOf=x=>x.reason+(x.p?.src==='通信のみ'?'（通信のみで確認）':'');
 // The network record on its own, next to the screen record, to check how the two line up.
 const squash=v=>String(v||'').normalize('NFKC').replace(/\s+/g,'').toLowerCase();
@@ -215,11 +227,14 @@ function renderNet(){
 // One click from the list: 欠席候補 → 欠席 (and back), without opening the dialog.
 function rowActions(x){
   const box=el('div','','rowActions');
-  if(x.state==='欠席候補')box.append(button('欠席にする',async()=>{await decide([[x,'absent']]);note(x.a.name+' を欠席にしました')},'quick'));
-  if(x.state==='欠席'&&decisions()[x.a.key]==='absent')box.append(button('欠席を取り消す',async()=>{await decide([[x]]);note(x.a.name+' を欠席候補に戻しました')}));
+  if(x.state==='欠席候補'||x.state==='未参加'&&s.people.length)box.append(button('欠席にする',async()=>{if(!s.end&&!sureNow([x]))return;await decide([[x,'absent']]);note(x.a.name+' を欠席にしました')},'quick'));
+  if(x.state==='欠席'&&decisions()[x.a.key]==='absent')box.append(button('欠席を取り消す',async()=>{await decide([[x]]);note(x.a.name+' を'+(s.end?'欠席候補':'未参加')+'に戻しました')}));
   // 要確認: one button per candidate (up to 3) links the roster name to that participant as 出席.
-  if(x.state==='要確認')for(const c of (x.choices||[]).slice(0,3))
-    box.append(button('出席：'+c.p.name,async()=>{await decide([[x,c.p.key]]);note(x.a.name+' を「'+c.p.name+'」で出席にしました（次回はこの表示名で自動照合）')},'good'));
+  if(x.state==='要確認')for(const c of (x.choices||[]).slice(0,3)){
+    const b=button('出席：'+c.p.name,async()=>{await decide([[x,c.p.key]]);note(x.a.name+' を「'+c.p.name+'」で出席にしました（次回はこの表示名で自動照合）')},'good');
+    b.title=c.p.name;box.append(b);
+  }
+  if(x.late)box.append(button('欠席のまま',async()=>{await decide([[x,'absent']]);note(x.a.name+' を欠席のままにしました')}));
   if(x.state==='出席'&&decisions()[x.a.key]&&decisions()[x.a.key]!=='absent')box.append(button('紐付けを外す',async()=>{await decide([[x]]);note(x.a.name+' の紐付けと、覚えた表示名を外しました')}));
   box.append(button('判定を修正',()=>review(x)));
   return box;
@@ -232,7 +247,10 @@ function extraActions(x){
   else box.append(button('戻す',async()=>{await setOmit([x.p],false);note(x.p.name+' を未照合に戻しました')}));
   return box;
 }
-const omitted=()=>new Set(settings().omitExtra??[...selfKeys()]);
+// Stored participant keys as they are now (see hasKey in match.js).
+const personOf=k=>s.people.find(p=>hasKey(p,k));
+const nowKeys=list=>list.map(k=>personOf(k)?.key??k);
+const omitted=()=>new Set(nowKeys(settings().omitExtra??[...selfKeys()]));
 async function setOmit(people,on){
   const next=omitted();
   for(const p of people)on?next.add(p.key):next.delete(p.key);
@@ -254,18 +272,23 @@ async function addToRoster(people){
 // Linking a roster name to a participant also remembers that Meet name as the person's 別名, so the next
 // meeting matches it without asking; removing the link forgets it again. learn=false: link only.
 async function decide(list,learn=true){
-  const ch={...decisions()},rows=g.rows.map(r=>({...r,aliases:[...(r.aliases||[])]}));
+  const ch={...decisions()},early={...settings().early},rows=g.rows.map(r=>({...r,aliases:[...(r.aliases||[])]}));
   let changed=false;
-  const person=k=>k&&k!=='absent'&&s.people.find(p=>p.key===k);
+  const person=k=>k&&k!=='absent'&&personOf(k);
   for(const [x,pick] of list){
     const row=rows.find(r=>r.key===x.a.key),before=person(ch[x.a.key]);
     if(pick)ch[x.a.key]=pick;else delete ch[x.a.key];
+    if(pick==='absent'&&!s.end){
+      // Whoever is in the call now was seen when this was decided; only later arrivals reopen it (compare).
+      const now=match.items.find(t=>t.a.key===x.a.key),known=[now?.p,...(now?.choices||[]).map(c=>c.p)].filter(Boolean);
+      early[x.a.key]=[...new Set([...(early[x.a.key]||[]),...known.flatMap(p=>[p.key,...(p.keys||[])])])];
+    }else delete early[x.a.key];
     if(!row)continue;
     if(!pick&&before&&row.aliases.includes(before.name)){row.aliases=row.aliases.filter(v=>v!==before.name);changed=true}
     const p=learn&&person(pick);
     if(p&&squash(p.name)!==squash(row.name)&&!row.aliases.includes(p.name)){row.aliases.push(p.name);changed=true}
   }
-  const updates={[settingKey()]:{...settings(),group:g.id,[choiceKey()]:ch}};
+  const updates={[settingKey()]:{...settings(),group:g.id,[choiceKey()]:ch,early}};
   if(changed)updates.groups={...cache.groups,[g.id]:{...g,rows}};
   await save(updates);
 }
@@ -281,7 +304,7 @@ function firstChoices(items){
 function review(x){
   editing=x.a.key;text('target',x.a.name+' の判定');
   const picks=$('pick');picks.replaceChildren(new Option('参加者を選択してください',''));
-  if(s.end && s.people.length)picks.add(new Option('欠席として確定','absent'));
+  if(s.people.length)picks.add(new Option(s.end?'欠席として確定':'欠席として確定（会議中）','absent'));
   const sorted=[...new Set([x.p,...(x.choices||[]).map(c=>c.p),...s.people].filter(Boolean))];
   for(const p of sorted){
     const other=match.items.find(t=>t.a.key!==editing&&t.p===p);
@@ -293,6 +316,7 @@ function review(x){
 $('matchForm').onsubmit=async e=>{
   e.preventDefault();
   const pick=$('pick').value;if(!pick)return note('参加者を選んでください');
+  if(pick==='absent'&&!s.end&&!sureNow([match.items.find(t=>t.a.key===editing)]))return;
   await decide([[{a:{key:editing}},pick]],$('remember').checked);$('choice').close();note('判定を更新しました');
 };
 click('reset',async()=>{
@@ -521,7 +545,13 @@ $('rosterForm').onsubmit=async e=>{
     if(prev && !confirm('この名簿を使用する過去の会議も再照合されます。更新しますか？'))return;
     const updates={groups:{...cache.groups,[id]:{id,name,rows}}};
     if($('default').checked)updates.defaultRoster=id;else if(cache.defaultRoster===id)updates.defaultRoster='';
-    if(s){updates[settingKey()]=groupId()===id?{...settings(),group:id}:{group:id};mode='cmp';filter=null}
+    // The meeting on screen uses the saved roster, unless it already has another one: then ask, because
+    // switching drops what was decided by hand in it.
+    const same=groupId()===id,fixed=Object.keys(decisions()).length;
+    if(s&&(same||!g||confirm('表示中の会議「'+s.title+'」の照合も、名簿「'+g.name+'」から「'+name+'」に切り替えますか？'+
+      (fixed?'\nこの会議で手動で確定した '+fixed+'名の判定は解除されます。':'')+'\n\n「キャンセル」を選ぶと、名簿の保存だけ行います。'))){
+      updates[settingKey()]=same?{...settings(),group:id}:{group:id};mode='cmp';filter=null;
+    }
     await save(updates);$('editor').close();note(rows.length+'名の名簿を保存しました');
   }catch(err){note(err.message)}
 };
@@ -588,10 +618,11 @@ click('doCopyPresent',async()=>{
 // 欠席者をコピー: a dialog to check and edit before copying, like 出席者. One name per line (as before 0.9.10).
 function fillAbsent(){
   const absent=match.items.filter(x=>x.state==='欠席').map(x=>x.a.name);
-  const open=match.items.filter(x=>x.state==='欠席候補').map(x=>tidyRoster(x.a.name));
+  const kind=s.end?'欠席候補':'未参加',open=match.items.filter(x=>x.state===kind).map(x=>tidyRoster(x.a.name));
   $('absentText').value=absent.join('\n');
   text('absentCount','欠席 '+absent.length+'名');
-  const warn=open.length?'欠席候補の '+open.length+'名（'+open.join('、')+'）は含まれていません。「欠席にする」で確定すると含まれます。':'';
+  const warn=[open.length?kind+'の '+open.length+'名（'+open.join('、')+'）は含まれていません。「欠席にする」で確定すると含まれます。':'',
+    !s.end?'会議はまだ記録中です。このあと参加する人がいるかもしれません。':''].filter(Boolean).join(' ');
   $('absentWarn').hidden=!warn;text('absentWarn',warn);
 }
 click('copy',()=>{fillAbsent();$('absentDialog').showModal()});
@@ -670,8 +701,23 @@ for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>b.closest
 chrome.storage.onChanged.addListener((changes,area)=>{
   if(area!=='local')return;
   for(const [key,val] of Object.entries(changes)){if(val.newValue===undefined)delete cache[key];else cache[key]=val.newValue}
-  if(!document.querySelector('dialog[open]'))render();
+  if(!document.querySelector('dialog[open]'))refresh();
 });
+// During a call the record changes every few seconds. Redrawing replaces the buttons, so it waits while the
+// mouse is pressed (the click would be lost) and gives the keyboard focus back to the same button.
+let pressed=false,due=false;
+function refresh(){
+  if(pressed){due=true;return}
+  const list=()=>[...document.querySelectorAll('#report button')],was=document.activeElement,i=list().indexOf(was);
+  render();
+  const now=list()[i];
+  if(i>=0&&!was.isConnected&&now?.textContent===was.textContent)now.focus({preventScroll:true});
+}
+addEventListener('pointerdown',()=>{pressed=true},true);
+for(const type of ['pointerup','pointercancel','blur'])addEventListener(type,()=>setTimeout(()=>{
+  pressed=false;
+  if(due){due=false;if(!document.querySelector('dialog[open]'))refresh()}
+}),type!=='blur');
 for(const d of document.querySelectorAll('dialog'))d.onclose=render;
 window.onunhandledrejection=e=>note('操作を完了できませんでした。'+e.reason.message);
 document.addEventListener('DOMContentLoaded',async()=>{

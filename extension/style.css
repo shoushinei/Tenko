@@ -47,7 +47,7 @@ button.stat:hover{border-color:#9fcbbd;box-shadow:0 3px 10px #0e4a3a14}button.st
 #table{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;font-size:13px;font-variant-numeric:tabular-nums}
 th,td{padding:15px 18px;border-bottom:1px solid #eaf0ed;white-space:nowrap}
 th{font-weight:600;background:#f0f4f2;color:#536663;font-size:12px}td:first-child{font-weight:650;font-size:14px}
-td:first-child,td:nth-child(2){white-space:normal;min-width:126px;overflow-wrap:anywhere}tr:last-child td{border:0}
+td:first-child,td:nth-child(2){white-space:normal;min-width:126px;overflow-wrap:anywhere}td:nth-child(4):has(+td .rowActions){white-space:normal;min-width:150px}td:has(>.rowActions){min-width:290px}td button{max-width:270px;overflow:hidden;text-overflow:ellipsis}tr:last-child td{border:0}
 tr:hover td{background:#fafcfb}td small{display:block;font-size:11px;font-weight:400}
 td button,#filters button{padding:5px 10px;font-size:12px}.pill{display:inline-block;border-radius:6px;background:#eff3f2;color:#4e6861;font-size:12px;padding:3px 9px;white-space:nowrap}
 .good{background:#e3f6ec;color:#007359}.bad{background:#ffede8;color:#ac402b}.warn{color:#89530a;background:#fff2d7}
@@ -82,7 +82,7 @@ input[type=file]{margin-top:12px;width:100%;font-size:12px}input[type=checkbox]{
 #toast{position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:#18322e;padding:12px 24px;color:white;border-radius:10px;z-index:99}
 @media(max-width:1050px){.shell{grid-template-columns:225px minmax(0,1fr)}main{padding:22px}.stat{padding:14px}.stat b{font-size:21px}td,th{padding:12px}}
 @media(max-width:800px){.shell{display:flex;flex-direction:column-reverse;justify-content:flex-end}header{padding:12px 16px;gap:6px}.subtitle,header small{display:none}#stats{grid-template-columns:1fr 1fr}.tools .spacer{flex-basis:100%}}
-@media print{body{background:white}.shell{display:block}aside,button,select,header,#filters,.tools,#toast{display:none!important}main{padding:0}.stat,.stat:first-child,.stat:first-child b{color:#222;background:white;border:1px solid #bbb}.stat:first-child b{border:0}.box{overflow:visible!important}th,td,td:first-child,td:nth-child(2){padding:6px;font-size:10px;white-space:normal;min-width:auto}tr{break-inside:avoid}td:has(button){display:none}*{box-shadow:none!important}}
+@media print{body{background:white}.shell{display:block}aside,button,select,header,#filters,.tools,#toast{display:none!important}main{padding:0}.stat,.stat:first-child,.stat:first-child b{color:#222;background:white;border:1px solid #bbb}.stat:first-child b{border:0}.box{overflow:visible!important}th,td,td:first-child,td:nth-child(2){padding:6px;font-size:10px;white-space:normal;min-width:auto}tr{break-inside:avoid}td:has(button),table:has(.rowActions) th:last-child,#flow,#copyWhy,#explain,#foot{display:none}*{box-shadow:none!important}}
 /* Roster editor: a quiet list. 別名 are optional, so their controls show only on the row being pointed at. */
 .rosterBar{margin:2px 0 8px;gap:10px}#rosterFind{flex:1;max-width:280px;padding:7px 12px}#rosterCount{font-size:13px;color:var(--muted);font-weight:600}
 #rosterTable{max-height:min(46vh,460px);overflow:auto;border:1px solid var(--line);border-radius:12px}

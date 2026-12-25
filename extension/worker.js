@@ -12,7 +12,11 @@ function serial(fn){
 async function show(id) {
   const url=chrome.runtime.getURL('index.html')+(id?'#'+id:'');
   const view=(await chrome.tabs.query({})).find(t=>t.url===url);
-  if(view) return chrome.tabs.update(view.id,{active:true});
+  if(view){
+    // It may be in another window, behind this one.
+    await chrome.windows.update(view.windowId,{focused:true}).catch(()=>{});
+    return chrome.tabs.update(view.id,{active:true});
+  }
   return chrome.tabs.create({url});
 }
 async function badge(tabId,text,color='#087860'){
@@ -144,7 +148,11 @@ chrome.alarms.onAlarm.addListener(a=>serial(async()=>{
   const id=Number(a.name.slice(5)), s=await current(id);
   if(s?.suspend) await closeCall(id,s,s.suspend,'ページ移動');
 }));
+// Once per browser start, and after the extension was reloaded, updated or switched off and on (each clears the
+// session storage): records still open then belong to calls nobody is recording any more.
 async function recover(){
+  if(await read('recovered',transient))return;
+  await transient.set({recovered:true});
   const records=Object.values(await db.get(null)).filter(s=>s?.people && !s.end);
   for(const s of records) if(await read(live(s.tab),transient)!==s.id) {
     finish(s,s.last,'前回のブラウザ終了');s.gap=true;
@@ -190,9 +198,9 @@ async function dropAPI(){
   await db.remove('apiClient');
   for(const a of await chrome.alarms.getAll())if(a.name.startsWith('sync:'))await chrome.alarms.clear(a.name);
 }
-chrome.runtime.onStartup.addListener(()=>serial(recover));
+serial(recover);
+chrome.runtime.onStartup.addListener(()=>{});  // wakes this worker when the browser starts
 chrome.runtime.onInstalled.addListener(({reason})=>{
-  serial(recover);
   if(reason==='update')serial(async()=>{await cleanIconNames();await dropAPI()});
   if(reason==='install')chrome.tabs.create({url:chrome.runtime.getURL('使い方.html')});
 });

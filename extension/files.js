@@ -21,27 +21,36 @@ async function loadFile(file){
     return parseRows(text);
   }
   let sum=0;
-  const bag=fflate.unzipSync(bytes,{filter:e=>{
-    if(!/^xl\/(worksheets\/sheet1|sharedStrings)\.xml$/.test(e.name))return false;
+  const bag={},open=names=>Object.assign(bag,fflate.unzipSync(bytes,{filter:e=>{
+    if(!names.includes(e.name))return false;
     sum+=e.originalSize;
     if(sum>16000000)throw Error('シートが大きすぎます');
     return true;
-  }});
+  }}));
   const readXML=key=>{
     if(!bag[key])return null;
     const d=new DOMParser().parseFromString(fflate.strFromU8(bag[key]),'application/xml');
     if(d.querySelector('parsererror'))throw Error('XMLを読み取れません');
     return d;
   };
-  const strings=Array.from(readXML('xl/sharedStrings.xml')?.querySelectorAll('si')||[],x=>x.textContent);
-  const sheet=readXML('xl/worksheets/sheet1.xml');
+  // The first visible sheet as Excel shows them: its file is not always sheet1.xml (sheets moved or deleted).
+  open(['xl/workbook.xml','xl/_rels/workbook.xml.rels','xl/sharedStrings.xml']);
+  const tab=Array.from(readXML('xl/workbook.xml')?.getElementsByTagNameNS('*','sheet')||[]).find(x=>!x.getAttribute('state')||x.getAttribute('state')==='visible');
+  const link=Array.from(tab?.attributes||[]).find(x=>x.localName==='id'&&x.prefix)?.value;
+  const target=link&&Array.from(readXML('xl/_rels/workbook.xml.rels')?.getElementsByTagNameNS('*','Relationship')||[]).find(x=>x.getAttribute('Id')===link)?.getAttribute('Target');
+  const file1=target?(target.startsWith('/')?target.slice(1):'xl/'+target):'xl/worksheets/sheet1.xml';
+  open([file1]);
+  // Names typed in Japanese Excel carry their furigana in <rPh>; only the text itself counts.
+  const plain=x=>x&&Array.from(x.querySelectorAll('t')).filter(t=>!t.closest('rPh')).map(t=>t.textContent).join('');
+  const strings=Array.from(readXML('xl/sharedStrings.xml')?.querySelectorAll('si')||[],plain);
+  const sheet=readXML(file1);
   if(!sheet)throw Error('先頭シートを読み取れません。表を貼り付けてください');
   return Array.from(sheet.querySelectorAll('sheetData row'),r=>{
     const cells=[];
     for(const c of r.querySelectorAll('c')){
       const index=Array.from((c.getAttribute('r')||'').replace(/\d/g,'')).reduce((a,b)=>a*26+b.charCodeAt(0)-64,0)-1;
       const v=c.querySelector('v')?.textContent||'';
-      if(index>=0&&index<100)cells[index]=c.getAttribute('t')==='s'?strings[+v]:c.querySelector('is')?.textContent||v;
+      if(index>=0&&index<100)cells[index]=c.getAttribute('t')==='s'?strings[+v]:plain(c.querySelector('is'))||v;
     }
     return cells;
   }).filter(r=>r.some(Boolean));

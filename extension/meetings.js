@@ -51,7 +51,8 @@ function packMeeting(rec,cfg={},groups={}){
     for(const [key,pick] of Object.entries(ch)){
       const i=g.rows.findIndex(r=>r.key===key);if(i<0)continue;
       const name=g.rows[i].name;
-      item.choices.push({name,n:g.rows.slice(0,i).filter(r=>r.name===name).length,pick});
+      item.choices.push({name,n:g.rows.slice(0,i).filter(r=>r.name===name).length,pick,
+        ...(pick==='absent'&&Array.isArray(cfg.early?.[key])?{early:cfg.early[key].slice()}:{})});
     }
   }
   return item;
@@ -68,16 +69,19 @@ function unpackMeetings(text,groups={}){
     const g=rosterName?Object.values(groups).find(r=>r.name===rosterName):null;
     // Keys as the report shows them: people seen only on the network are 'net:<device>' (merge.js).
     const merge=typeof mergePeople==='function'?mergePeople:require('./merge.js').mergePeople;
-    const keys=new Set([...meeting.people,...merge(meeting).people].map(p=>p.key));
+    const keys=new Set([...meeting.people,...merge(meeting).people].flatMap(p=>[p.key,...(p.keys||[])]));
     for(const k of ['omitExtra','seenExtra'])if(Array.isArray(item[k]))settings[k]=item[k].filter(v=>keys.has(v));
     let lost=0;
     const choices=Array.isArray(item.choices)?item.choices:[];
     if(g){
-      settings.group=g.id;settings.choices={};
+      settings.group=g.id;settings.choices={};settings.early={};
       for(const c of choices){
         const pick=c?.pick==='absent'||keys.has(c?.pick)?c.pick:null;
         const row=g.rows.filter(r=>r.name===c?.name)[Number(c?.n)||0];
-        if(pick&&row)settings.choices[row.key]=pick;else lost++;
+        if(pick&&row){
+          settings.choices[row.key]=pick;
+          if(pick==='absent'&&Array.isArray(c.early))settings.early[row.key]=c.early.filter(v=>keys.has(v));
+        }else lost++;
       }
     }else{settings.group='';lost=choices.length}
     meeting.roster=settings.group;

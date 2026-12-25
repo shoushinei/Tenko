@@ -23,7 +23,7 @@ if(process.argv.includes('--notes')){
 ## 導入・更新
 
 1. 下の **Tenko-v${version}.zip** をダウンロードして、すべて展開します
-2. 初めての方は、展開した Tenko フォルダーの「使い方.html」の「配布・導入・更新」に沿って Chrome に追加します
+2. 初めての方は、展開した Tenko フォルダーの「使い方.html」の「導入・更新」に沿って Chrome に追加します
 3. 更新の方は、**今使っているフォルダーに中身を上書き**し、\`chrome://extensions/\` で「再読み込み」を押してから、開いている Meet のタブも再読み込みします（フォルダーの場所や名前を変えると、名簿と履歴が引き継がれません）
 `;
   fs.writeFileSync(path.join(root,'dist','release-notes.md'),notes);

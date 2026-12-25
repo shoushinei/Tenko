@@ -61,7 +61,20 @@ try{
     const d=a.waitForEvent('download');await a.click('#'+id);const file=await d;await file.saveAs(path.join(out,file.suggestedFilename()));
   }
   const data=await a.evaluate(async()=>await loadFile(new File([book([['氏名','別名'],['山田　翼','つばさ']])],'test.xlsx')));
-  assert.equal(data[1][1],'つばさ');await a.pdf({path:path.join(out,'report.pdf')});console.log('PASS outputs');
+  assert.equal(data[1][1],'つばさ');
+  // As Japanese Excel saves it: furigana next to the names, and the first visible sheet is not sheet1.xml.
+  const excel=await a.evaluate(async()=>{
+    const x=(name,body)=>[name,fflate.strToU8('<?xml version="1.0" encoding="UTF-8"?>'+body)],ns='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"',rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+    const sheet=n=>`<worksheet ${ns}><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c></row><row r="2"><c r="A2" t="s"><v>${n}</v></c></row></sheetData></worksheet>`;
+    const zip=fflate.zipSync(Object.fromEntries([
+      x('xl/workbook.xml',`<workbook ${ns} xmlns:r="${rel}"><sheets><sheet name="控え" sheetId="1" state="hidden" r:id="rId1"/><sheet name="名簿" sheetId="3" r:id="rId3"/></sheets></workbook>`),
+      x('xl/_rels/workbook.xml.rels',`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId3" Type="${rel}/worksheet" Target="worksheets/sheet3.xml"/></Relationships>`),
+      x('xl/sharedStrings.xml',`<sst ${ns}><si><t>氏名</t><rPh sb="0" eb="2"><t>シメイ</t></rPh></si><si><t>違うシート</t></si><si><r><t>山田　</t></r><r><t>翼</t></r><rPh sb="0" eb="2"><t>ヤマダ</t></rPh><phoneticPr fontId="1"/></si></sst>`),
+      x('xl/worksheets/sheet1.xml',sheet(1)),x('xl/worksheets/sheet3.xml',sheet(2))]));
+    return (await readRoster(new File([zip],'名簿.xlsx'))).rows.map(r=>r.name);
+  });
+  assert.deepEqual(excel,['山田　翼']);console.log('PASS Excel roster with furigana');
+await a.pdf({path:path.join(out,'report.pdf')});console.log('PASS outputs');
   await p.goto(fake);await p.click('#start');await p.waitForSelector('#list');await sleep(1550);
   const next=c.waitForEvent('page');await p.close();const b=await next;
   await b.waitForSelector('#table tr');assert.notEqual(b.url(),a.url());

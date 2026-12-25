@@ -1,13 +1,30 @@
-function clean(s){
+// Names are compared every few seconds during a call, each roster row with each participant: remember what
+// was worked out for a name.
+function memo(fn){
+  const known=new Map();
+  return s=>{
+    s=String(s||'');
+    if(!known.has(s)){if(known.size>20000)known.clear();known.set(s,fn(s))}
+    return known.get(s);
+  };
+}
+const clean=memo(s=>{
   return String(s||'').replace(/[\u200B-\u200F\uFEFF]/g,'').replace(/[！-～]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248))
     .trim().toLowerCase().replace(/\s+/g,' ').replace(/(?<=[一-鿿々ぁ-ヿ]) (?=[一-鿿々ぁ-ヿ])/g,'');
-}
-function kana(s){return clean(s).normalize('NFKC').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96)).replace(/\s/g,'')}
-function splitName(s){
+});
+const kana=memo(s=> clean(s).normalize('NFKC').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96)).replace(/\s/g,''));
+const splitName=memo(s=>{
   const raw=clean(s), m=raw.match(/^(.+?)\s*\(([ぁ-ゖァ-ヺーｦ-ﾟ ]+)\)$/u);
   if(!m || /^(ゲスト|ホスト|スタッフ|サポート|オーナー|オンライン|ママ|パパ|せんせい|だいり|かり)$/i.test(m[2]))return {base:raw,reading:''};
   return {base:m[1].trim(),reading:kana(m[2])};
-}
+});
+const flat=v=>clean(v).replace(/\s/g,'');
+// The name with the surname at the other end (see relation).
+const otherOrders=memo(v=>{
+  const words=v.trim().split(/\s+/);
+  return words.length>1?[[...words].reverse(),[words.at(-1),...words.slice(0,-1)],[...words.slice(1),words[0]]].map(o=>flat(o.join(' '))):[];
+});
+const oldForms=memo(s=>s.replace(/髙/g,'高').replace(/[邊邉]/g,'辺').replace(/﨑/g,'崎').replace(/齋/g,'斎').replace(/齊/g,'斉'));
 function relation(a,b){
   const x=splitName(a.name),y=splitName(b.name);
   const reading=kana(a.kana)||x.reading;
@@ -18,11 +35,9 @@ function relation(a,b){
   if(x.base===y.base.replace(/\s*\(.*\)$/,'') || y.base.includes(x.base) && x.base.length>=2)return [1,'名前の一部が一致'];
   // "MING HAO LIN" ⇔ "LIN MING HAO" or "LINMINGHAO" (roster written without a space).
   // Also with the surname moved from one end to the other ("WEI MING CHEN" ⇔ "CHEN WEI MING").
-  const words=b.name.trim().split(/\s+/),flat=v=>clean(v).replace(/\s/g,'');
-  const orders=words.length>1?[[...words].reverse(),[words.at(-1),...words.slice(0,-1)],[...words.slice(1),words[0]]]:[];
-  if(orders.some(o=>flat(o.join(' '))===flat(x.base)))return [1,'姓と名の順番が違う'];
-  const alt=s=>s.replace(/髙/g,'高').replace(/[邊邉]/g,'辺').replace(/﨑/g,'崎').replace(/齋/g,'斎').replace(/齊/g,'斉');
-  if(alt(x.base)===alt(y.base))return [1,'旧字体などの違い'];
+  const orders=otherOrders(b.name);
+  if(orders.length&&orders.includes(flat(x.base)))return [1,'姓と名の順番が違う'];
+  if(oldForms(x.base)===oldForms(y.base))return [1,'旧字体などの違い'];
   if(x.base.length>=3 && x.base.length===y.base.length && Array.from(x.base).filter((c,i)=>c!==y.base[i]).length===1)return [1,'1文字だけ違う'];
   return [0,''];
 }
@@ -35,29 +50,38 @@ function relate(a,p){
   }
   return best;
 }
-function compare(s,group,decisions={}){
+// A participant's key can change while the call runs (network only at first, then also seen on screen), so a
+// stored key is looked up among all the keys that person has had (merge.js).
+const hasKey=(p,k)=>p.key===k||!!p.keys?.includes(k);
+// early: {roster row key: [participant keys]} for absences confirmed while the meeting was running, with the
+// candidates known at that moment. Anyone else who fits the name later joined after it: back to 要確認.
+function compare(s,group,decisions={},early={}){
   const used=new Set();
   const items=group.rows.map(a=>{
     const pick=decisions[a.key];
-    const p=s.people.find(v=>v.key===pick);
+    const p=pick&&s.people.find(v=>hasKey(v,pick));
     if(p && !used.has(p.key)){used.add(p.key);return {a,p,state:'出席',reason:'手動照合'}}
-    if(pick==='absent'&&s.end)return {a,state:'欠席',reason:'手動確定'};
+    if(pick==='absent')return early[a.key]?{a,early:early[a.key]}:{a,state:'欠席',reason:'手動確定'};
     return {a};
   });
   const counts=new Map();
   for(const item of items.filter(z=>!z.state)){
-    item.choices=s.people.filter(p=>!used.has(p.key)).map(p=>({p,r:relate(item.a,p)})).filter(x=>x.r[0]>0).sort((a,b)=>b.r[0]-a.r[0]);
+    item.choices=s.people.filter(p=>!used.has(p.key)&&!item.early?.some(k=>hasKey(p,k))).map(p=>({p,r:relate(item.a,p)})).filter(x=>x.r[0]>0).sort((a,b)=>b.r[0]-a.r[0]);
     for(const c of item.choices.filter(c=>c.r[0]===2))counts.set(c.p.key,1+(counts.get(c.p.key)||0));
   }
   for(const item of items.filter(z=>!z.state)){
     const exact=item.choices.filter(c=>c.r[0]===2);
-    if(exact.length===1 && counts.get(exact[0].p.key)===1){
+    if(!item.early && exact.length===1 && counts.get(exact[0].p.key)===1){
       item.p=exact[0].p;used.add(item.p.key);item.state='出席';item.reason=exact[0].r[1];
     }
   }
   for(const item of items.filter(z=>!z.state)){
     item.choices=item.choices.filter(c=>!used.has(c.p.key));
-    if(item.choices.length){
+    if(item.early){
+      item.late=item.choices.length>0;
+      item.state=item.late?'要確認':'欠席';
+      item.reason=item.late?'欠席に確定した後に参加：'+item.choices[0].r[1]:'手動確定（会議中）';
+    }else if(item.choices.length){
       item.state='要確認';item.reason=item.choices.some(c=>c.r[0]===2)?'同名・重複候補':item.choices[0].r[1];
     }else{
       item.state=!s.end?'未参加':!s.people.length?'記録不足':'欠席候補';
