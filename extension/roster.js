@@ -29,11 +29,18 @@ async function readRoster(file){
   if(file.size>rosterMaxBytes)throw Error('8 MB 以内の名簿を選んでください。');
   if(/\.json$/i.test(file.name))return parseRosterBackup(await file.text());
   const name=file.name.replace(/\.[^.]+$/,'').trim().slice(0,80);
+  const plain=async()=>{
+    const bytes=await file.arrayBuffer(),value=new TextDecoder().decode(bytes);
+    return value.includes('\ufffd')?new TextDecoder('shift_jis').decode(bytes):value;
+  };
   let rows;
+  // Markdown: one table is the roster; with several, the editor asks which ({tables}).
+  if(/\.(md|markdown)$/i.test(file.name)){
+    const tables=markdownRosters(await plain()).map(t=>({title:t.title.slice(0,80),rows:t.rows.map(r=>({...r,name:checkName(r.name)}))}));
+    return tables.length>1?{name,tables}:{name:tables[0].title||name,rows:tables[0].rows};
+  }
   if(/\.txt$/i.test(file.name)){
-    const bytes=await file.arrayBuffer();
-    let value=new TextDecoder().decode(bytes);
-    if(value.includes('\ufffd'))value=new TextDecoder('shift_jis').decode(bytes);
+    const value=await plain();
     rows=value.includes('\t')?rosterRows(parseRows(value)):rosterLines(value).map(v=>newMember(v));
   }else rows=rosterRows(await loadFile(file));
   if(!rows.length)throw Error('名簿に氏名がありません。');

@@ -1,5 +1,5 @@
 const {chromium}=require('playwright-core'),path=require('path'),assert=require('node:assert/strict'),fs=require('fs');
-const {dir,exe,out,pasteRoster}=require('./env.cjs');
+const {dir,exe,out,pasteRoster,outMenu,pickIn}=require('./env.cjs');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const fake='https://meet.google.com/abc-defg-hij';
 const scene='<!doctype html><html lang="ja"><title>Meet - 週次研修</title><body><button id="start">今すぐ参加</button><div id="call" hidden><button aria-label="通話から退出">退出</button><button aria-label="全員を表示" id="panel">3</button><div id="list" hidden role="list" aria-label="通話中"><div data-participant-id="a" role="listitem"><span class="zWGUib">山田　太郎（やまだ たろう）</span></div><div data-participant-id="b" role="listitem"><span class="zWGUib">佐藤 花子</span></div><div data-participant-id="c" role="listitem"><span class="zWGUib">髙橋一郎</span></div></div><div data-participant-id="a" data-is-speaking="true"><span class="dwSJ2e">山田　太郎（やまだ たろう）</span></div></div><script>document.querySelector("#start").onclick=()=>{document.querySelector("#call").hidden=false;document.querySelector("#start").hidden=true};document.querySelector("#panel").onclick=()=>document.querySelector("#list").hidden=false;document.querySelector("[aria-label=通話から退出]").onclick=()=>document.body.innerHTML="<h1>会議から退出しました</h1><button>再参加</button>"</script></body></html>';
@@ -25,7 +25,7 @@ try{
   await sleep(1550);
   assert.equal((await get())[0].people.find(p=>p.name==='佐藤 花子').spans.length,2);
   console.log('PASS rejoin');
-  const dash=await c.newPage();await dash.goto(url);await dash.click('#save');
+  const dash=await c.newPage();await dash.goto(url);await outMenu(dash,'#save');
   await dash.waitForSelector('.history:nth-child(2)');await dash.close();
   await p.addStyleTag({content:'body{padding-top:100px}'});
   await p.click('[aria-label=通話から退出]');
@@ -38,17 +38,16 @@ try{
   await a.click('#rosterForm button[type=submit]');
   await a.waitForSelector('#filters button');
   // 0.9.4: the first category still to check opens first; look at the whole roster here.
-  assert.match(await a.locator('#filters button.active').innerText(),/^(欠席候補|未参加|要確認|未照合) /);
+  assert.match(await a.locator('#filters button.active').innerText(),/^要確認 /);
   await a.locator('#filters button',{hasText:/^名簿全員/}).click();await a.waitForSelector('#filters button.active:text-matches("^名簿全員")');
   const result=await a.locator('#table').innerText();console.log(result);
   assert(result.includes('要確認'));assert(result.includes('欠席候補'));assert.equal(await a.locator('#table .pill',{hasText:/^出席$/}).count(),2);
   await a.setViewportSize({width:1360,height:1080});
   await a.waitForSelector('#toast',{state:'hidden'});
   await a.screenshot({path:path.join(out,'compare.png')});
-  await a.locator('#table tr').filter({hasText:'高橋一郎'}).getByRole('button',{name:'判定を修正'}).click();
+  await pickIn(a.locator('#table tr').filter({hasText:'高橋一郎'}),'くわしく選ぶ');
   await a.selectOption('#pick',{index:2});await a.check('#remember');await a.click('#matchForm button[type=submit]');
-  await a.locator('#table tr').filter({hasText:'伊藤結衣'}).getByRole('button',{name:'判定を修正'}).click();
-  await a.selectOption('#pick','absent');await a.click('#matchForm button[type=submit]');
+  await a.locator('#table tr').filter({hasText:'伊藤結衣'}).getByRole('button',{name:'欠席にする'}).click();
   // 欠席者をコピー: a dialog to check and edit the text first (one name per line), like 出席者をコピー.
   await c.grantPermissions(['clipboard-read','clipboard-write']);
   await a.waitForSelector('#copy:enabled');await a.click('#copy');await a.waitForSelector('#absentDialog[open]');
@@ -58,7 +57,7 @@ try{
   assert.equal(await a.evaluate(()=>navigator.clipboard.readText()),'欠席：伊藤結衣（連絡あり）');
   console.log('PASS manual',await a.locator('#table').innerText());
   for(const id of ['csv','excel']){
-    const d=a.waitForEvent('download');await a.click('#'+id);const file=await d;await file.saveAs(path.join(out,file.suggestedFilename()));
+    const d=a.waitForEvent('download');await outMenu(a,'#'+id);const file=await d;await file.saveAs(path.join(out,file.suggestedFilename()));
   }
   const data=await a.evaluate(async()=>await loadFile(new File([book([['氏名','別名'],['山田　翼','つばさ']])],'test.xlsx')));
   assert.equal(data[1][1],'つばさ');

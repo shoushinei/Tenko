@@ -1,6 +1,6 @@
 // One-click 欠席, and moving a finished meeting to another PC with its roster decisions.
 const {chromium}=require('playwright-core'),path=require('path'),fs=require('fs'),assert=require('node:assert/strict');
-const {dir,exe,out,pasteRoster}=require('./env.cjs');
+const {closeGuide,dir,exe,out,pasteRoster,outMenu}=require('./env.cjs');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const fake='https://meet.google.com/rec-file-abc';
 const meet=['王小明','石井健太郎','水野花蓮（ミズノ カレン）','野村美咲'];
@@ -16,13 +16,13 @@ async function profile(run){
   try{
     c.setDefaultTimeout(8000);c.on('page',p=>p.on('pageerror',e=>errs.push(e.message)));
     await c.route(/^https?:/,r=>r.request().url()===fake?r.fulfill({body:scene,contentType:'text/html; charset=utf-8'}):r.abort());
-    const w=c.serviceWorkers()[0]||await c.waitForEvent('serviceworker');
+    const w=c.serviceWorkers()[0]||await c.waitForEvent('serviceworker');await closeGuide(c);
     await run(c,w);assert.deepEqual(errs,[]);
   }finally{await c.close()}
 }
 const counts=async a=>Object.fromEntries((await a.locator('#filters button').allInnerTexts()).map(t=>t.match(/^(.+?) (\d+)$/)).filter(Boolean).map(m=>[m[1],+m[2]]));
 const filter=async(a,k)=>{await a.locator('#filters button',{hasText:new RegExp('^'+k+' \\d')}).click()};
-const row=(a,name)=>a.locator('#table tbody tr').filter({hasText:name});
+const row=(a,name)=>a.locator('#table tbody tr').filter({has:a.locator('td:nth-child(-n+2)',{hasText:name})});
 async function download(a,click){
   const [d]=await Promise.all([a.waitForEvent('download'),a.click(click)]);
   const file=path.join(out,d.suggestedFilename());await d.saveAs(file);return file;
@@ -45,20 +45,18 @@ async function download(a,click){
     console.log('PASS one click 欠席');
     await filter(a,'欠席');
     await row(a,'欠席 太郎').getByRole('button',{name:'欠席を取り消す'}).click();
-    await a.waitForFunction(()=>!document.querySelector('#table tbody tr'));
-    assert.equal((await counts(a))['欠席候補'],4);
+    await a.waitForFunction(()=>[...document.querySelectorAll('#filters button')].some(b=>b.textContent==='欠席候補 4'));
     console.log('PASS undo');
     await filter(a,'欠席候補');
-    a.once('dialog',d=>d.accept());await a.locator('#filters button',{hasText:'すべて欠席にする'}).click();
-    await a.waitForFunction(()=>!document.querySelector('#table tbody tr'));
-    assert.equal((await counts(a))['欠席'],4);
+    await a.locator('#barActions button',{hasText:'まとめて欠席にする'}).click();
+    await a.waitForFunction(()=>[...document.querySelectorAll('#filters button')].some(b=>b.textContent==='欠席 4'));
     // Keep only the second 佐藤 翼 absent, to check same-name members survive the move.
     await filter(a,'欠席');
     await row(a,'佐藤 翼').first().getByRole('button',{name:'欠席を取り消す'}).click();
     await a.waitForFunction(()=>document.querySelectorAll('#table tbody tr').length===3);
     assert.deepEqual(await counts(a),{'名簿全員':7,'欠席候補':1,'要確認':0,'出席':3,'欠席':3,'未照合':1});
-    console.log('PASS bulk 欠席 with confirmation');
-    meetingFile=await download(a,'#exportMeeting');
+    console.log('PASS bulk 欠席');
+    await a.click('#outMenu summary');meetingFile=await download(a,'#exportMeeting');
     assert.match(path.basename(meetingFile),/^Tenko_記録_\d{8}_\d{4}_月曜定例\.tenko-meeting\.json$/);
     const data=JSON.parse(fs.readFileSync(meetingFile,'utf8'));
     assert.equal(data.type,'Tenko.meetings');assert.equal(data.meetings[0].roster,'月曜定例');
@@ -80,8 +78,8 @@ async function download(a,click){
     await a.waitForSelector('#report:not([hidden])');
     assert.equal(await a.innerText('#title'),'月曜定例');
     assert.match(await a.innerText('#toast'),/1件を取り込みました/);
-    // With a roster, a meeting opens on 名簿照合 (0.9.7); 参加記録 is one click away.
-    assert(await a.locator('#cmp.active').count(),'opens on 名簿照合');
+    // With a roster, a meeting opens on 出欠確認 (0.9.7); 参加者一覧 is one click away.
+    assert(await a.locator('#cmp.active').count(),'opens on 出欠確認');
     await a.click('#att');assert.equal(await a.locator('#table tbody tr').count(),4);
     await a.click('#cmp');await a.waitForSelector('#filters button');
     assert.deepEqual(await counts(a),{'名簿全員':7,'欠席候補':1,'要確認':0,'出席':3,'欠席':3,'未照合':1});

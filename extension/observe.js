@@ -163,9 +163,9 @@ const CHIP='button{all:unset;box-sizing:border-box;display:flex;align-items:cent
   '.close{width:28px;padding:0;justify-content:center;margin-left:4px;font-size:15px;flex:none;background:#3c4043}.bar.fold .close{display:none}'+
   '.menu{position:absolute;top:34px;right:0;width:270px;padding:6px;border-radius:12px;background:#fff;box-shadow:0 4px 18px #0006;font:13px/1.5 system-ui,sans-serif}'+
   '.menu[hidden]{display:none}.menu.up{top:auto;bottom:34px}.menu.left{right:auto;left:0}'+
-  '.menu button{display:block;width:100%;height:auto;max-width:none;padding:8px 10px;border:0;border-radius:8px;box-shadow:none;color:#1f2a27;font:600 13px/1.5 system-ui,sans-serif;white-space:normal}'+
-  '.menu button:hover{background:#eef3f1}.menu button:focus-visible{outline-color:#086553}.menu button.stop{color:#a4321f}'+
-  '.menu small{display:block;font-weight:400;font-size:11.5px;color:#5c6b66}';
+  '.menu button{display:block;width:100%;height:auto;max-width:none;padding:8px 10px;border:0;border-radius:8px;box-shadow:none;color:#1e1b3a;font:600 13px/1.5 system-ui,sans-serif;white-space:normal}'+
+  '.menu button:hover{background:#f1f0f8}.menu button:focus-visible{outline-color:#3c3489}.menu button.stop{color:#a01c14}'+
+  '.menu small{display:block;font-weight:400;font-size:11.5px;color:#55526f}';
 function applyPlace(){
   if(!host)return;
   if(place){
@@ -269,7 +269,7 @@ function showChip(){
   if(!detail)return;
   if(!host?.isConnected)makeChip();
   bar.classList.toggle('warn',!okNow);
-  chip.style.background=okNow?'#086553':'#9a4a0a';
+  chip.style.background=okNow?'#3c3489':'#9a4a0a';
   paint();
 }
 // The saved choice comes with every answer to a sample, so a change in the notebook's 設定 shows within

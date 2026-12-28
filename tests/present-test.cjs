@@ -1,6 +1,6 @@
 // 「出席者をコピー」: roster attendees in roster order + "計N+M名 …さん" for people not on the roster.
 const {chromium}=require('playwright-core'),path=require('path'),assert=require('node:assert/strict');
-const {dir,exe,out,pasteRoster}=require('./env.cjs');
+const {dir,exe,out,pasteRoster,pickIn}=require('./env.cjs');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const fake='https://meet.google.com/pre-sent-abc';
 const meet=['王小明（オウ ショウメイ）','石井健太郎','CHEN WEI MING (チェン ウェイミン)','水野 花蓮（ミズノ カレン）','野村美咲（ノムラ ミサキ）','青木りこ','スタッフ'];
@@ -36,9 +36,8 @@ try{
   assert.equal(await a.inputValue('#presentText'),second,'exclusion remembered');
   // Link 青木りこ to the roster's 欠席 太郎 slot → moves from "+" to "計".
   await a.click('#presentDialog [data-close]');
-  await a.locator('#table tr').filter({hasText:'欠席 太郎'}).getByRole('button',{name:'判定を修正'}).click();
-  const v=await a.evaluate(()=>[...document.querySelectorAll('#pick option')].find(o=>o.text.startsWith('青木りこ')).value);await a.selectOption('#pick',v);await a.click('#matchForm button[type=submit]');
-  await a.waitForSelector('#toast',{state:'hidden'});
+  await a.locator('#filters button',{hasText:'欠席候補'}).click();
+  await pickIn(a.locator('#table tr').filter({hasText:'欠席 太郎'}),'青木りこ');await a.waitForSelector('#toast button');
   await a.click('#copyPresent');
   assert.equal(await a.inputValue('#presentText'),'王小明、石井健太郎、WEI MING CHEN、水野花蓮、欠席太郎　計5+1名 野村美咲さん');
   await a.click('#doCopyPresent');await a.waitForSelector('#presentDialog:not([open])',{state:'attached'});

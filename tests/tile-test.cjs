@@ -1,7 +1,7 @@
 // 0.5.0: names from video tiles whose icons render as ligature text (keep_outline …),
 // people button without a known label, data-sort-key panel rows, compact draggable chip.
 const {chromium}=require('playwright-core'),path=require('path'),assert=require('node:assert/strict');
-const {dir,exe,out}=require('./env.cjs');
+const {closeGuide,dir,exe,out}=require('./env.cjs');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const fake='https://meet.google.com/tst-tile-abc';
 const tile=(id,name,icon)=>`<div class="tile" data-participant-id="${id}"><div class="top"><i class="google-symbols notranslate" aria-hidden="true">${icon}</i></div><div class="name"><span class="notranslate">${name}</span></div></div>`;
@@ -28,7 +28,7 @@ try{
   c.setDefaultTimeout(8000);const errs=[];
   c.on('page',p=>p.on('pageerror',e=>errs.push(e.message)));
   await c.route(/^https?:/,r=>r.request().url()===fake?r.fulfill({body:scene,contentType:'text/html; charset=utf-8'}):r.abort());
-  const sw=c.serviceWorkers()[0]||await c.waitForEvent('serviceworker');
+  const sw=c.serviceWorkers()[0]||await c.waitForEvent('serviceworker');await closeGuide(c);
   const get=()=>sw.evaluate(async()=>Object.entries(await chrome.storage.local.get(null)).filter(([k])=>k.startsWith('meet:')).map(([,s])=>s));
   const p=await c.newPage();await p.goto(fake);await sleep(2200);
   // 1. Panel closed: names come from tiles only, icon text and the "他 4 人" tile are ignored, even when that

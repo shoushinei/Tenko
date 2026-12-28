@@ -1,7 +1,7 @@
 // Meet's "collections" DataChannel and SyncMeetingSpaceCollections are read and kept
 // next to the screen record. Uses a real loopback RTCPeerConnection inside the mock Meet page.
 const {chromium}=require('playwright-core'),path=require('path'),assert=require('node:assert/strict');
-const {dir,exe,out}=require('./env.cjs');
+const {closeGuide,dir,exe,out}=require('./env.cjs');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const fake='https://meet.google.com/net-test-abc';
 const syncURL='https://meet.google.com/$rpcs/google.rtc.meetings.v1.MeetingSpaceService/SyncMeetingSpaceCollections';
@@ -49,7 +49,7 @@ try{
     if(u===syncURL)return r.fulfill({body:syncBody,contentType:'application/x-protobuf'});
     return r.abort();
   });
-  const sw=c.serviceWorkers()[0]||await c.waitForEvent('serviceworker');
+  const sw=c.serviceWorkers()[0]||await c.waitForEvent('serviceworker');await closeGuide(c);
   const get=async()=>(await sw.evaluate(async()=>Object.entries(await chrome.storage.local.get(null)).filter(([k])=>k.startsWith('meet:')).map(([,s])=>s)))[0];
   // The page builds the sync body itself; serve it on the next load.
   const p=await c.newPage();await p.goto(fake);syncBody=await p.evaluate(()=>window.syncBody);
@@ -82,7 +82,7 @@ try{
   assert(!JSON.stringify(s.net).includes('lh3'),'avatar URLs are not stored');
   console.log('PASS realtime: leave, join, gzip, rename, malformed, self, companion',s.net.stats);
   const report=c.waitForEvent('page');await p.click('[aria-label=通話から退出]');
-  const a=await report;await a.waitForSelector('#netTab:not([hidden])');
+  const a=await report;await a.waitForSelector('#netBox:not([hidden])');
   assert.equal(await a.locator('#detail').count(),0,'詳細を表示 removed (0.9.8)');
   // Network first: everyone the network saw is listed; the renamed one is linked to its screen entry by device ID.
   await a.waitForSelector('#table tbody tr:nth-child(4)');
@@ -93,13 +93,13 @@ try{
   assert(!att.includes('発言推定'),'speaking estimate removed');
   assert.equal(await a.locator('#useNet').count(),0,'network toggle removed (0.9.4)');
   console.log('PASS merged attendance\n'+att);
-  await a.click('#netTab');
-await a.waitForSelector('#table tbody tr:nth-child(5)');
-  const table=await a.locator('#table').innerText(),foot=await a.locator('#foot').innerText();
+  assert.equal(await a.locator('#netTable tr').count(),0,'the raw record is folded away');
+  await a.click('#netBox summary');await a.waitForSelector('#netTable tbody tr:nth-child(5)');
+  const table=await a.locator('#netTable').innerText(),foot=await a.locator('#netFoot').innerText();
   assert((table.match(/ID 一致/g)||[]).length===2,table);assert(table.includes('画面記録なし'));assert(table.includes('従属端末'));
   assert(foot.includes('端末 ID が画面の ID と一致 2件'),foot);
   await a.setViewportSize({width:1280,height:1000});await a.screenshot({path:path.join(out,'net-v07.png'),fullPage:true});
-  const dl=a.waitForEvent('download');await a.click('#csv');const f=await dl;assert(f.suggestedFilename().includes('通信'));
+  const dl=a.waitForEvent('download');await a.click('#netCsv');const f=await dl;assert(f.suggestedFilename().includes('通信'));
   console.log('PASS dashboard tab\n'+table+'\n'+foot);
   assert.deepEqual(errs,[]);
 }finally{await c.close()}

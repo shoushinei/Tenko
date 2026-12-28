@@ -1,6 +1,6 @@
 // 0.9.14: closing the display in Meet: for this meeting, from now on (設定), or together with the recording.
 const {chromium}=require('playwright-core'),path=require('path'),assert=require('node:assert/strict');
-const {dir,exe,out}=require('./env.cjs');
+const {closeGuide,dir,exe,out}=require('./env.cjs');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const fake='https://meet.google.com/tst-chip-abc';
 const tile=(id,name)=>`<div class="tile" data-participant-id="${id}"><div class="name"><span class="notranslate">${name}</span></div></div>`;
@@ -16,7 +16,7 @@ try{
   c.setDefaultTimeout(8000);const errs=[];
   c.on('page',p=>p.on('pageerror',e=>errs.push(e.message)));
   await c.route(/^https?:/,r=>r.request().url()===fake?r.fulfill({body:scene,contentType:'text/html; charset=utf-8'}):r.abort());
-  const sw=c.serviceWorkers()[0]||await c.waitForEvent('serviceworker');
+  const sw=c.serviceWorkers()[0]||await c.waitForEvent('serviceworker');await closeGuide(c);
   const recs=()=>sw.evaluate(async()=>Object.entries(await chrome.storage.local.get(null)).filter(([k])=>k.startsWith('meet:')).map(([,s])=>s).sort((a,b)=>a.start-b.start));
   const stored=k=>sw.evaluate(async k=>(await chrome.storage.local.get(k))[k],k);
   const p=await c.newPage(),cdp=await c.newCDPSession(p);
