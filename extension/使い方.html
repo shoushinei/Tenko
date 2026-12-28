@@ -220,9 +220,11 @@
   <span class="eyebrow dark">技術資料 ・ 開発・保守する方向け</span>
   <h2>記録の仕組み</h2>
   <p>Tenko は Manifest V3 の Chrome 拡張機能です。<code>meet.google.com</code> の content script だけで動き、<code>host_permissions</code> も外部への通信も持ちません。権限は <code>storage</code>・<code>alarms</code>・<code>unlimitedStorage</code> のみです。参加者は<b>通信（主）</b>と<b>DOM（補助）</b>の2系統で記録し、表示のたびに合成します。</p>
-  <pre class="diagram">Meet の通信 ─ net-tap.main.js ─▶ pb.js / net-relay.js ─▶ s.net    ─┐ 主
-                                                                     ├─ merge.js ─▶ 参加者一覧・match.js（出欠確認）
-Meet の DOM ─ observe.js（MutationObserver）──────────▶ s.people ─┘ 補助</pre>
+  <div class="route">
+    <ol class="lane"><li><b>主</b>Meet の通信</li><li><code>net-tap.main.js</code></li><li><code>pb.js</code>・<code>net-relay.js</code></li><li><code>s.net</code></li></ol>
+    <ol class="lane"><li><b>補助</b>Meet の DOM</li><li><code>observe.js</code></li><li><code>s.people</code></li></ol>
+    <ol class="lane join"><li><b>合成</b><code>merge.js</code></li><li>参加者一覧</li><li><code>match.js</code>（出欠確認）</li></ol>
+  </div>
   <h3>構成</h3>
   <table class="tech arch">
     <thead><tr><th>ファイル</th><th>実行環境</th><th>役割</th></tr></thead>

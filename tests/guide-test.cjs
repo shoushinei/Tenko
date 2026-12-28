@@ -20,6 +20,7 @@ const errors=[];
    console.log('PASS first-time auto open and installed version');
    await guide.screenshot({path:path.join(out,'first-guide.png')});
    await guide.click('nav a[href="#methods"]');
+   const fits=p=>p.$eval('.route',e=>e.scrollWidth<=e.clientWidth);assert(await fits(guide),'no scroll bar under the diagram');
    await guide.screenshot({path:path.join(out,'methods-guide.png')});
    assert.equal(await guide.locator('nav a[aria-current]').innerText(),'記録の仕組み');
    const bad=await guide.evaluate(()=>[...document.querySelectorAll('a[href^="#"]')].filter(a=>!document.getElementById(a.hash.slice(1))).map(x=>x.href));assert.deepEqual(bad,[]);
@@ -39,6 +40,7 @@ const errors=[];
    const [h]=await Promise.all([c.waitForEvent('page'),ah.click('#help')]);await h.waitForSelector('#mode');
    console.log('PASS dashboard and roster links, no API controls');
    await h.setViewportSize({width:375,height:800});
+   assert(await fits(h),'no scroll bar under the diagram on a phone');
    await h.click('nav a[href="#methods"]');await h.screenshot({path:path.join(out,'phone-guide.png')});
    for(const p of [h,ah]){
      await p.setViewportSize({width:375,height:800});
