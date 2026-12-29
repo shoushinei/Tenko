@@ -72,6 +72,15 @@ const every=async()=>{
       assert.equal((await state(g)).wrong,'',c.name);
       assert.equal(await g.evaluate(()=>document.activeElement.className),'tourBar','the keyboard stays with the reader');
     }
+    // Going back does the steps again from the start: none of that is drawn, only the moment before and the one asked for.
+    await f.evaluate(()=>{
+      window.look=()=>[document.querySelector('dialog[open]')?.id,document.querySelector('#welcome').hidden,document.querySelector('#barTitle').textContent,toast.hidden?'':toast.textContent].join('|');
+      window.drawn=[];(function each(){drawn.push(look());requestAnimationFrame(each)})();
+    });
+    for(let s=clips[3].sec-.5;s>0;s-=1.1){
+      const was=await f.evaluate(()=>{drawn.length=0;return look()});await at(3,+s.toFixed(2));await g.waitForTimeout(40);
+      const {is,seen}=await f.evaluate(()=>({is:look(),seen:[...new Set(drawn)]}));assert.deepEqual(seen.filter(x=>x!==was&&x!==is),[],'no flicker on the way back to '+s);
+    }
     assert.equal(ends[0].roster,21);assert(!ends[0].meeting&&!ends[0].dialog);
     assert(ends[1].meeting&&!ends[1].call);assert.equal(ends[2].todo,'確認が終わりました');assert.match(ends[3].toast,/欠席者をコピーしました/);
     // The display of the call unfolds under the pointer.

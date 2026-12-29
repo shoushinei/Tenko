@@ -38,12 +38,16 @@ Object.defineProperty(navigator,'clipboard',{value:{writeText:async()=>{}}});
 HTMLElement.prototype.focus=()=>{};
 const showModal=HTMLDialogElement.prototype.showModal;
 HTMLDialogElement.prototype.showModal=function(){this.inert=true;showModal.call(this);this.inert=false};
-// Longer timers (the message at the bottom goes after some seconds) follow the time of the clip.
+// Going back in a clip does all its steps again from the start. The browser must not draw in between (the picture
+// would flicker), so nothing here waits for it: timers follow the time of the clip (the message at the bottom goes
+// after some seconds of it), and the made-up file is read at once.
 let now=0,timers=[],timerId=0;
-const soon=setTimeout.bind(window),forget=clearTimeout.bind(window);
-window.setTimeout=(fn,ms=0)=>{if(ms<50)return soon(fn,ms);timers.push({id:--timerId,at:now+ms,fn});return timerId};
-window.clearTimeout=id=>{if(id<0)timers=timers.filter(t=>t.id!==id);else forget(id)};
-const pause=ms=>new Promise(r=>soon(r,ms));
+const later=setTimeout.bind(window);
+window.setTimeout=(fn,ms=0)=>{timers.push({id:++timerId,at:now+ms,fn});return timerId};
+window.clearTimeout=id=>{timers=timers.filter(t=>t.id!==id)};
+Blob.prototype.arrayBuffer=async()=>new TextEncoder().encode(rosterFile).buffer;
+// Lets everything finish that was started and only waits for its turn (storing, redrawing).
+const settle=async()=>{for(let i=0;i<200;i++)await null};
 
 // ── The mock call: a sheet over the notebook, with the real display of Tenko on it (meet-chip.js) ──
 const icon=d=>`<svg viewBox="0 0 24 24">${d}</svg>`;
@@ -110,7 +114,8 @@ async function find(place){
     }
     return e;
   };
-  for(let i=0;i<100;i++){const e=look();if(e)return e;await pause(10)}
+  const e=look()||(await settle(),look());
+  if(e)return e;
   throw Error('見つかりません：'+place);
 }
 async function spot(place){
@@ -172,8 +177,7 @@ async function onTo(ms){
     now=step.at;next++;draw();
     const [op,...rest]=step.step;
     try{await steps[op](step.ms,...rest)}catch(e){wrong.push(e.message)}
-    // What the click started (storing, redrawing) is done before the next step.
-    if(op==='press')for(let k=0;k<3;k++)await pause(0);
+    if(op==='press'||op==='drop')await settle();
   }
   if(ms!==Infinity)now=ms;
   draw();
@@ -196,7 +200,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   const css=document.createElement('style');css.textContent='*{scrollbar-width:none}:focus-visible{outline:none!important}';document.head.append(css);
   const s=document.createElement('script');s.src='meet-chip.js';
   // After the notebook's own start (app.js).
-  s.onload=()=>soon(()=>parent.postMessage({ready:true},'*'),30);
+  s.onload=()=>later(()=>parent.postMessage({ready:true},'*'),30);
   document.head.append(s);
 });
 })();
