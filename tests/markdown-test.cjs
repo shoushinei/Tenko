@@ -1,7 +1,7 @@
 // Rosters from Markdown tables (markdown.js). No browser. All names are made up.
 const assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),vm=require('vm');
 const ctx={crypto:require('crypto').webcrypto};vm.createContext(ctx);
-for(const f of ['match.js','markdown.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../extension',f),'utf8'),ctx);
+for(const f of ['match.js','roster.js','markdown.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../extension',f),'utf8'),ctx);
 const read=t=>JSON.parse(JSON.stringify(ctx.markdownRosters(t))).map(t=>({title:t.title,rows:t.rows.map(({key,...r})=>r)}));
 const names=t=>read(t).map(t=>[t.title,t.rows.map(r=>r.name)]);
 // A page exported from a wiki tool: attributes, highlights, entities, full-width spaces, a second table, images.

@@ -1,3 +1,6 @@
+'use strict';
+// Compares a roster with the participants of a meeting: compare() gives every roster row its 判定.
+
 // Names are compared every few seconds during a call, each roster row with each participant: remember what
 // was worked out for a name.
 function memo(fn){
@@ -89,41 +92,4 @@ function compare(s,group,decisions={},early={}){
     }
   }
   return {items,extra:s.people.filter(p=>!used.has(p.key))};
-}
-function parseRows(text){
-  const sep=text.includes('\t')?'\t':',';
-  const rows=[];let row=[],v='',quoted=false;
-  for(let i=0;i<=text.length;i++){
-    const c=text[i]??'\n';
-    if(c==='"'){
-      if(quoted&&text[i+1]==='"'){v+='"';i++}
-      else quoted=!quoted;
-    }else if(!quoted && (c===sep||c==='\n')){
-      row.push(v.trim());v='';
-      if(c==='\n'){if(row.some(Boolean))rows.push(row);row=[]}
-    }else if(c!=='\r')v+=c;
-  }
-  if(quoted)throw Error('引用符が閉じていない行があります');
-  return rows;
-}
-const nameHead=/^(氏名|名前|お名前|姓名|name|full name|参加者名|氏名[（(]漢字[)）])$/;
-const nameColumn=heads=>{const h=heads.map(clean);return h.some(v=>nameHead.test(v))||h.some(v=>/^(姓|名字)$/.test(v))&&h.includes('名')};
-// skip: leave out rows without a name instead of refusing the file (tables in documents often have some).
-function rosterRows(rows,skip=false){
-  const heads=rows[0]?.map(clean)||[];
-  const col=re=>heads.findIndex(v=>re.test(v));
-  const n=col(nameHead),last=col(/^(姓|名字)$/),first=col(/^名$/);
-  const header=n>=0 || last>=0&&first>=0;
-  const k=header?col(/^(よみ|読み|ふりがな|よみがな|読み仮名|フリガナ|かな|カナ|ひらがな|カタカナ|kana)$/):1;
-  const num=header?col(/^(id|番号|学籍番号|社員番号|名簿id)$/):3;
-  const a=header?col(/^(別名|ニックネーム|alias|aliases|meet表示名)$/):2;
-  const dept=header?col(/^(所属|組|クラス|部署)$/):4;
-  const result=rows.slice(header?1:0).filter(r=>r.some(Boolean)).map((r,i)=>{
-    const name=String(n>=0?r[n]||'':header?[r[last],r[first]].filter(Boolean).join(' '):r[0]||'').trim();
-    if(!name&&skip)return null;
-    if(!name || /\uFFFD/.test(name))throw Error('氏名が空欄または文字化けしています（データ '+(i+1)+' 行目）');
-    return {name,key:crypto.randomUUID(),kana:r[k]||'',num:r[num]||'',dept:r[dept]||'',aliases:(r[a]||'').split(/[|｜、]/).map(v=>v.trim()).filter(Boolean)};
-  }).filter(Boolean);
-  if(!result.length)throw Error('名簿を入力してください');
-  return result;
 }
