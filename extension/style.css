@@ -72,14 +72,7 @@ tbody tr:last-child td{border-bottom:0}td small{display:block;font-weight:400}
 #netBox{margin-top:16px;overflow:clip}#netBox summary{min-height:44px;padding:11px 14px;color:var(--main);font-weight:700;cursor:pointer}
 .netHead{padding:0 14px 12px}.netHead p{flex:1 1 300px;font-size:13px;color:var(--muted)}#netFoot{padding:12px 14px;overflow-wrap:anywhere}
 #explain{margin-top:14px}#explain summary{cursor:pointer;width:max-content}#explain p{margin-top:6px}
-#welcome{padding-top:16px;max-width:1180px}#welcome .lead{margin:6px 0 24px;font-size:15px;color:var(--muted)}
-.start{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr));gap:16px;margin-bottom:24px}
-.start li{display:flex;flex-direction:column;gap:12px;padding:20px;border:1px solid var(--line);border-radius:14px;background:#fff}.start p{color:var(--muted)}
-.start .no{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--main);color:#fff;font-size:16px;font-weight:700}
-.picture{flex:1;min-height:150px;display:grid;align-items:center}.picture .names{border:1px solid var(--line);border-radius:10px;overflow:hidden}.picture b{display:block;padding:8px 14px}.picture b+b{border-top:1px solid #ecebf3}
-.call{height:130px;padding-top:10px;border-radius:10px;background:#2b2a36;display:flex;flex-direction:column;align-items:center;gap:14px}.chip{padding:3px 12px;border-radius:14px;background:var(--main);color:#fff;font-size:13px;font-weight:700}
-.tiles{display:flex;gap:8px}.tiles i{width:64px;height:48px;border-radius:8px;background:#4a485b}.start .helpLink{text-align:center;padding:11px}
-.start dl{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:10px 12px;margin:auto 0}.start dt{padding:4px 12px;border:1px solid var(--todoLine);border-radius:18px;background:var(--todo);color:var(--todoInk);font-size:13px;font-weight:700;text-align:center}.start dd{font-size:13px;color:var(--muted)}
+#welcome{padding-top:16px;max-width:1180px}#welcome .note{margin-top:16px}#welcome .lead{margin:6px 0 20px;font-size:15px;color:var(--muted)}
 dialog{color:inherit;padding:24px;width:min(530px,95vw);border:0;border-radius:14px;box-shadow:0 20px 80px #1e1b3a55}dialog::backdrop{background:#1e1b3a8c}
 label{display:block;margin:16px 0;font-size:13px;font-weight:700}label.check{display:flex}
 label input:not([type=checkbox],[type=radio]),label textarea,label select{display:block;width:100%;min-height:44px;margin-top:6px;font-size:14px;font-weight:400}

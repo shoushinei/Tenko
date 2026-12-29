@@ -1,0 +1,56 @@
+// The clips on the first screen and in 使い方: play by themselves only on the first screen, in order, from the
+// extension's own files; people who know Tenko go straight to the roster.
+const {chromium}=require('playwright-core'),fs=require('fs'),path=require('path'),assert=require('node:assert/strict');
+const {closeGuide,dir,exe,out,pasteRoster}=require('./env.cjs');
+const clips=new Function(fs.readFileSync(path.join(dir,'tour-data.js'),'utf8')+';return tourClips')();
+assert.equal(clips.length,4);
+for(const c of clips){
+  assert(fs.statSync(path.join(dir,c.file)).size<2e6,c.file+' is small');
+  assert(c.cues.length>1&&c.cues[0][0]===0&&c.cues.every((q,i)=>q[1]&&q[0]<c.sec&&(!i||q[0]>c.cues[i-1][0])),c.file+' captions');
+}
+assert.deepEqual(fs.readdirSync(dir).filter(f=>f.endsWith('.webm')).sort(),clips.map(c=>c.file).sort());
+const state=p=>p.evaluate(()=>{const v=document.querySelector('.tour video');return {file:v.getAttribute('src'),playing:!v.paused,at:v.currentTime,length:v.duration,now:[...document.querySelectorAll('.tourClip')].findIndex(b=>b.getAttribute('aria-current')==='true'),say:document.querySelector('.tourSay p').textContent,wide:document.documentElement.scrollWidth-innerWidth}});
+const wait=(p,f,arg)=>p.waitForFunction(f,arg,{timeout:9000});
+const open=async reducedMotion=>{
+  const c=await chromium.launchPersistentContext('',{executablePath:exe,headless:true,viewport:{width:1280,height:900},locale:'ja-JP',reducedMotion,args:['--disable-extensions-except='+dir,'--load-extension='+dir]});
+  c.setDefaultTimeout(8000);c.errs=[];c.on('page',p=>p.on('pageerror',e=>c.errs.push(e.message)));
+  const w=c.serviceWorkers()[0]||await c.waitForEvent('serviceworker');await closeGuide(c);return {c,w,url:f=>w.url().replace('worker.js',f)};
+};
+(async()=>{
+  const {c,w,url}=await open('no-preference');
+  try{
+    const p=await c.newPage();await p.goto(url('index.html'));
+    await wait(p,()=>document.querySelector('.tour video').currentTime>.3);
+    let s=await state(p);assert(s.playing);assert.equal(s.now,0);assert.equal(s.say,clips[0].cues[0][1]);assert(Math.abs(s.length-clips[0].sec)<.3);
+    // The caption follows the clip, and the next clip starts by itself; after the last one, the first.
+    await p.evaluate(t=>{document.querySelector('.tour video').currentTime=t},clips[0].cues[1][0]+.2);await wait(p,t=>document.querySelector('.tourSay p').textContent===t,clips[0].cues[1][1]);
+    const end=()=>p.evaluate(()=>{const v=document.querySelector('.tour video');v.currentTime=v.duration-.1});
+    await end();await wait(p,()=>document.querySelectorAll('.tourClip')[1].getAttribute('aria-current')==='true'&&!document.querySelector('.tour video').paused);
+    await p.locator('.tourClip').nth(3).click();await wait(p,()=>document.querySelector('.tour video').readyState>2);assert.equal((await state(p)).file,clips[3].file);
+    await end();await wait(p,()=>document.querySelectorAll('.tourClip')[0].getAttribute('aria-current')==='true'&&!document.querySelector('.tour video').paused);
+    await p.click('.tourSay button');assert.equal((await state(p)).playing,false);await p.click('.tourSay button');assert((await state(p)).playing);
+    await p.screenshot({path:path.join(out,'tour.png')});
+    for(const width of [800,390]){await p.setViewportSize({width,height:900});assert((await state(p)).wide<=0,'no sideways scroll at '+width)}
+    await p.setViewportSize({width:1280,height:900});
+    console.log('PASS plays in order, captions, stop');
+    // Straight to the roster; the clip stops behind the dialog.
+    await p.click('#startRoster');assert(await p.locator('#editor').evaluate(d=>d.open));assert.equal((await state(p)).playing,false);
+    await pasteRoster(p,'青木 真央\n石井 健太');await p.click('#rosterForm button[type=submit]');await wait(p,()=>document.querySelector('#startRoster').textContent==='登録した名簿を見る');
+    assert.match(await p.innerText('#startNote'),/準備はできています/);
+    // With a meeting on screen nothing is loaded.
+    await w.evaluate(()=>chrome.storage.local.set({'meet:a':{id:'a',title:'朝礼',code:'abc-defg-hij',start:1,last:60001,end:60001,reason:'退出',peak:1,full:true,gap:false,people:[{key:'k',name:'青木真央',ids:['id:1'],visible:false,spans:[{start:1,end:60001,closed:true}]}]}}));
+    const q=await c.newPage();await q.goto(url('index.html')+'#a');await q.waitForSelector('#report:not([hidden])');await q.waitForTimeout(600);assert.equal((await state(q)).file,null,'not loaded beside a meeting');
+    // 使い方: only after a click.
+    const g=await c.newPage();await g.goto(url('使い方.html'));await g.locator('.tour').scrollIntoViewIfNeeded();await g.waitForTimeout(800);
+    s=await state(g);assert.equal(s.file,clips[0].file);assert.equal(s.playing,false);
+    await g.click('.tourSay button');await wait(g,()=>document.querySelector('.tour video').currentTime>.2);await g.screenshot({path:path.join(out,'tour-guide.png')});
+    await g.setViewportSize({width:390,height:844});assert((await state(g)).wide<=0);
+    assert.deepEqual(c.errs,[]);console.log('PASS roster button, meeting on screen, 使い方');
+  }finally{await c.close()}
+  const r=await open('reduce');
+  try{
+    const p=await r.c.newPage();await p.goto(r.url('index.html'));await p.waitForSelector('.tourClip');await p.waitForTimeout(800);
+    assert.equal((await state(p)).playing,false,'reduced motion: does not start by itself');await p.locator('.tourClip').first().click();await wait(p,()=>document.querySelector('.tour video').currentTime>.2);
+    assert.deepEqual(r.c.errs,[]);console.log('PASS reduced motion');
+  }finally{await r.c.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

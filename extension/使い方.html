@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tenko の使い方 ｜ Meet の点呼・出欠</title>
 <link rel="icon" href="icon32.png">
-<link rel="stylesheet" href="guide.css">
-<script defer src="guide.js"></script>
+<link rel="stylesheet" href="guide.css"><link rel="stylesheet" href="tour.css">
+<script defer src="tour-data.js"></script><script defer src="tour.js"></script><script defer src="guide.js"></script>
 </head>
 <body>
 <header>
@@ -48,6 +48,8 @@
     <p>操作は退出後の確認だけです。名簿の登録は後からでも大丈夫です。</p>
     <div class="mode installed" role="status"><span aria-hidden="true"></span><b id="mode">導入状態を確認中</b></div>
   </div>
+  <h2 class="tourTitle" id="movie">動画で見る（約<span data-tour-seconds></span>秒・音なし）</h2>
+  <div class="tour" data-tour></div>
   <ol class="steps">
     <li><div><h3>いつもどおり Meet に参加する</h3>
     <p>入室すると自動で記録が始まります。待機画面では記録しません。録音・録画はしません。</p></div></li>

@@ -1,0 +1,14 @@
+.tour{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:18px;color:#1e1b3a}
+.tourScreen{border:1px solid #dad9e6;border-radius:14px;overflow:hidden;background:#fff}.tourScreen video{display:block;width:100%;aspect-ratio:16/10;background:#f4f3fa}
+.tourSay{display:flex;gap:14px;align-items:center;min-height:72px;padding:10px 14px;border-top:1px solid #dad9e6}.tourSay p{flex:1;min-width:0;margin:0;font-size:17px;font-weight:700;line-height:1.45}
+.tourSay button{flex:none;width:84px;min-height:44px;border:1px solid #c4c2d6;border-radius:8px;background:#fff;color:inherit;font:inherit;font-size:14px;cursor:pointer}
+.tourSide{display:flex;flex-direction:column;gap:16px;min-width:0}.tour ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}.tour li{margin:0;padding:0;min-width:0}
+.tourClip{position:relative;overflow:hidden;width:100%;min-height:68px;display:flex;gap:12px;align-items:center;padding:10px 12px;border:1px solid #dad9e6;border-radius:12px;background:#fff;color:inherit;font:inherit;text-align:left;white-space:normal;cursor:pointer}
+.tourClip b{display:block;font-size:15px}.tourClip small{font-size:13px;color:#55526f}.tourClip i{position:absolute;left:0;bottom:0;height:4px;width:0;background:#3c3489}
+.tourNo{flex:none;width:28px;height:28px;border-radius:50%;background:#e6e4f7;color:#3c3489;font-weight:700;display:grid;place-items:center}
+.tourClip[aria-current=true]{border-color:#3c3489;background:#eeedf8}.tourClip[aria-current=true] .tourNo{background:#3c3489;color:#fff}
+.tour :focus-visible{outline:3px solid #e09a2b;outline-offset:2px}
+.tourStart{margin-top:auto;padding:14px;border:1px solid #dad9e6;border-radius:12px;background:#fff}.tourStart p{margin:0 0 10px;font-size:14px}.tourStart button{width:100%;min-height:48px}
+@media(max-width:1100px){.tour{grid-template-columns:minmax(0,1fr)}.tour ol{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:540px){.tour ol{grid-template-columns:minmax(0,1fr)}.tourSay p{font-size:15px}}
+@media print{.tour{display:none}}

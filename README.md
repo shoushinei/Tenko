@@ -17,7 +17,7 @@ Google Meet の参加者を端末内に記録し、予定名簿と照合して�
 |---|---|
 | `extension/` | 拡張機能そのもの。このフォルダーを Chrome に読み込みます |
 | `tests/` | 自動テスト（模擬の Meet ページで動かす） |
-| `scripts/` | 配布 ZIP とアイコンの作成 |
+| `scripts/` | 配布 ZIP・アイコン・操作動画の作成 |
 | `docs/` | 要件定義・検討案・仕組み・実会議での確認手順 |
 
 ### extension/ の主なファイル
@@ -31,6 +31,7 @@ Google Meet の参加者を端末内に記録し、予定名簿と照合して�
 | `match.js` | 名簿との照合 |
 | `app.js` / `index.html` | 履歴と照合結果の画面 |
 | `roster.js` / `files.js` / `markdown.js` | 名簿の取り込み（Excel・CSV・テキスト・Markdown の表）・書き出し、CSV・Excel 出力 |
+| `tour.js` / `tour-data.js` / `tour-*.webm` | 最初の画面と「使い方」の操作動画（`scripts/tour/` で作成） |
 | `meetings.js` | 会議記録ファイルの書き出し・取り込み |
 
 ## Chrome に読み込む
@@ -53,7 +54,7 @@ npx playwright-core install chromium
 npm test
 ```
 
-- `npm test` で全テスト（単体 3 本＋ブラウザ 11 本、約 4 分）を順に実行し、最後に結果をまとめて表示します
+- `npm test` で全テスト（単体 4 本＋ブラウザ 12 本、約 4 分）を順に実行し、最後に結果をまとめて表示します
 - 1 本だけ実行：`node tests/run-all.cjs net`
 - ブラウザ不要の単体テストだけ：`npm run test:unit`
 - 使う Chromium は `CHROME_PATH` → `tests/browsers/chromium-*/` → Playwright でインストールしたものの順に探します
@@ -70,6 +71,17 @@ npm test
 - 1 回あたり 5 分前後です。Public リポジトリでは GitHub Actions の標準ランナーを無料で使えます
 
 模擬ページでのテストのため、本物の Meet の画面構造や通信の形式が変わった場合は検出できません。実際の会議での確認は [docs/確認手順.txt](docs/確認手順.txt) を参照してください。
+
+## 操作動画の撮り直し
+
+画面を変えたら、最初の画面と「使い方」の動画も撮り直します。本物の拡張機能を模擬の会議で動かし、架空の名前だけを使います。Pillow と ffmpeg（libvpx-vp9）が必要です。
+
+```
+node scripts/tour/record.cjs
+python scripts/tour/render.py
+```
+
+動画の下に出る説明文は `scripts/tour/record.cjs` の `say(...)` で変えます。
 
 ## 配布用 ZIP
 

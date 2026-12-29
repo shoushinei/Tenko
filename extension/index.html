@@ -3,10 +3,10 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tenko | Meet の点呼・出欠</title>
 <link rel="icon" href="icon32.png">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="tour.css">
 <script defer src="fflate.js"></script><script defer src="files.js"></script>
 <script defer src="match.js"></script><script defer src="merge.js"></script><script defer src="meetings.js"></script><script defer src="markdown.js"></script><script defer src="roster.js"></script>
-<script defer src="app.js"></script>
+<script defer src="app.js"></script><script defer src="tour-data.js"></script><script defer src="tour.js"></script>
 </head>
 <body>
 <header><div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#2a2463"/><circle cx="14" cy="12" r="3.6" fill="#fff"/><path d="M8.5 27v-4.5a5.5 5.5 0 0 1 11 0V27z" fill="#fff"/><path d="M19.5 17.5L23.5 6" stroke="#FAC775" stroke-width="2.8" stroke-linecap="round"/><circle cx="23.8" cy="5.6" r="2.2" fill="#FAC775"/></svg>Tenko</div>
@@ -19,22 +19,10 @@
 <nav id="history"></nav></aside>
 <main>
 <section id="welcome" hidden>
-<h1>次の会議から、出欠を自動で記録します</h1>
-<p class="lead">することは3つです。1 は後からでもできます。</p>
-<ol class="start">
-<li><span class="no" aria-hidden="true">1</span><h2>名簿を登録する</h2>
-<p>来るはずの人の氏名を貼り付けます。Excel からもそのまま貼れます。</p>
-<div class="picture" aria-hidden="true"><div class="names"><b>青木 真央</b><b>CHEN WEI MING</b><b>石井 健太</b></div></div>
-<button id="startRoster" class="primary">名簿を登録する</button></li>
-<li><span class="no" aria-hidden="true">2</span><h2>いつもどおり Meet に参加する</h2>
-<p>参加すると記録が始まります。画面の上に、記録できた人数が小さく出ます。</p>
-<div class="picture" aria-hidden="true"><div class="call"><span class="chip">● 19/19名</span><span class="tiles"><i></i><i></i><i></i></span></div></div>
-<a class="helpLink" href="使い方.html#issues" target="_blank" rel="noopener">人数が足りないとき</a></li>
-<li><span class="no" aria-hidden="true">3</span><h2>退出したら、番号順に確認する</h2>
-<p>この画面が自動で開きます。黄色の項目がなくなったら、コピーして報告できます。</p>
-<dl><dt>要確認</dt><dd>名簿と Meet の名前が少し違う人</dd><dt>未照合</dt><dd>名簿にいない参加者</dd><dt>欠席候補</dt><dd>参加の記録がない人</dd></dl></li>
-</ol>
-<p class="note">記録と名簿は、この Chrome の中だけに保存します。録音・録画はしません。</p>
+<h1>Meet に参加するだけで、出欠を記録します</h1>
+<p class="lead">操作は4つです。全部で約<span data-tour-seconds></span>秒の動画で見られます。</p>
+<div class="tour" data-tour="auto"><div class="tourStart"><p id="startNote">使い方を知っている方は、すぐに始められます。</p><button id="startRoster" class="primary">名簿を登録する</button></div></div>
+<p class="note">動画の名前と会議は架空のものです。音は出ません。記録と名簿は、この Chrome の中だけに保存します。録音・録画はしません。</p>
 </section>
 <section id="report" hidden>
 <div class="head"><div class="names"><div id="eyebrow"></div><h1 id="title"></h1><p id="meta"></p></div>

@@ -108,7 +108,10 @@ function render(){
   if(!cache['meet:'+chosen])chosen=records()[0]?.id||'';
   nav();raw=cache['meet:'+chosen];
   $('welcome').hidden=!!raw;$('report').hidden=!raw;
-  if(!raw){s=null;text('startRoster',groups().length?'登録した名簿を見る':'名簿を登録する');return}
+  if(!raw){
+    s=null;const ready=groups().length;
+    text('startRoster',ready?'登録した名簿を見る':'名簿を登録する');text('startNote',ready?'準備はできています。次の会議から自動で記録します。':'使い方を知っている方は、すぐに始められます。');return;
+  }
   // Attendance uses the screen record plus Meet's own participant updates (see merge.js).
   const merged=mergePeople(raw);
   s={...raw,people:merged.people};mergeInfo=merged.info;
