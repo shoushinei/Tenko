@@ -145,8 +145,6 @@ t('tooltip texts are not people; names that merely contain such words stay',()=>
   const {people,info}=mergePeople(rec([person('水野花蓮','a'),...words.map((w,i)=>person(w,'w'+i))],[dev('a','水野花蓮')]));
   assert.deepEqual(people.map(p=>p.name),['水野花蓮']);assert.equal(info.ui,words.length);
   assert.deepEqual(mergePeople(rec([person('新井 開','b'),person('Newman Open','c')],null)).people.map(p=>p.name),['新井 開','Newman Open']);
-  // The screen reading (observe.js) and the saved-record filter (merge.js) use the same words.
-  const src=f=>require('fs').readFileSync(require('path').join(__dirname,'../extension',f),'utf8').match(/\/\^\(\?:ズームイン.*?\$\/i/)[0];
-  assert.equal(src('observe.js'),src('merge.js'));
+  // The screen reading (meet-people.js) uses the same words: tile-test.
 });
 console.log(n+' merge tests passed');

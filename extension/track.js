@@ -1,3 +1,7 @@
+'use strict';
+// How a meeting record grows: ingest() takes a sample of the screen, ingestNet() what arrived over the network,
+// finish() closes the record. Nothing is stored here (worker.js does that).
+
 // Each participant has a sequence of observed intervals, never a single wall-clock span.
 function ingest(s, m, t) {
   const delta = t - s.last;
@@ -69,3 +73,27 @@ function finish(s,t,reason) {
     p.visible=false;
   }
 }
+
+// Meet's own participant updates, stored apart from s.people; the dashboard merges both (merge.js).
+function ingestNet(s,m){
+  const n=s.net??={devices:{},stats:{msgs:0,bytes:0,decoded:0,failed:0,syncs:0,syncDevices:0,channels:{},outlines:{}},first:Date.now()};
+  const st=m.stats||{};
+  for(const k of ['msgs','bytes','decoded','failed','syncs','syncDevices'])n.stats[k]+=Number(st[k])||0;
+  for(const k of ['channels','outlines'])for(const [key,v] of Object.entries(st[k]||{}))
+    if(key in n.stats[k]||Object.keys(n.stats[k]).length<30)n.stats[k][key]=(n.stats[k][key]||0)+(Number(v)||0);
+  for(const e of Array.isArray(m.events)?m.events.slice(0,500):[]){
+    if(typeof e?.id!=='string'||!e.id||e.id.length>200)continue;
+    const t=Number.isFinite(e.t)?e.t:Date.now();
+    const d=n.devices[e.id]??={id:e.id,name:'',names:[],first:t,last:t,state:'',events:[],self:false,primary:'',src:[]};
+    const name=String(e.name||'').slice(0,110);
+    if(name&&name!==d.name){if(d.name&&!d.names.includes(d.name))d.names.push(d.name);d.name=name}
+    d.self||=!!e.self;
+    if(e.primary)d.primary=String(e.primary).slice(0,200);
+    if(!d.src.includes(e.src))d.src.push(e.src);
+    const state=e.left?'left':'joined';
+    if(state!==d.state){d.state=state;if(d.events.length<200)d.events.push([state,t])}
+    d.first=Math.min(d.first,t);d.last=Math.max(d.last,t);
+  }
+}
+// How many people the network says are in the call now (a second device of the same person is not counted).
+const netPresent=n=>Object.values(n.devices).filter(d=>d.state==='joined'&&!d.primary).length;

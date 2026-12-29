@@ -4,7 +4,7 @@
 // open, so they decide who attended and when. The screen record (DOM) only fills in what the network missed,
 // e.g. after a change in Meet's internal format. A person's time in the call is the union of both, so a gap
 // in one source is covered by the other. Without network data the screen record is used as before.
-const squashName=v=>String(v||'').normalize('NFKC').replace(/\s+/g,'').toLowerCase();
+if(typeof squashName==='undefined')Object.assign(globalThis,require('./shared.js'));  // unit tests (Node)
 const JOIN_GAP=8000;
 // Same person by name: equal after removing spaces/width differences, or one contains the other (a
 // reading in brackets, a "(you)" suffix). Used to check that a screen name fits the network name of the
@@ -61,18 +61,16 @@ function netPersons(devices,s){
   }
   return persons;
 }
+const isControl=p=>uiText.test(String(p.name||'').trim());
 // Returns {people, info}. A person seen on screen keeps the screen key, so earlier manual decisions still
 // apply; a person only the network saw is keyed "net:<first device id>".
-// Words of Meet's own controls that the screen reading once took for names (0.9.8: 「ズームイン」, the zoom
-// button of a shared screen; 0.9.13: 「新しいウィンドウで開く」, its tooltip). Dropped from screen-only entries, also in records saved before the fix.
-const uiText=/^(?:ズームイン|ズームアウト|拡大|縮小|全画面(?:表示)?(?:を終了)?|フルスクリーン|画面に合わせる|元のサイズ|固定を解除|固定する|ピン留め|レイアウトを変更|表示を切り替え|字幕|発表中|プレゼンテーション(?:中)?|zoom in|zoom out|reset zoom|full ?screen|exit full ?screen|fit to (?:screen|frame)|change layout|presenting|captions|(?:新しい|別の)(?:ウィンドウ|ウインドウ|タブ)(?:で|に)(?:開く|表示)|ピクチャー?[\s・-]*イン[\s・-]*ピクチャー?(?:で開く)?|open (?:in )?(?:a )?new (?:window|tab)|pop ?out|picture[- ]in[- ]picture)$/i;
 function mergePeople(s,useNet=true){
   const screen=s.people||[];
   const devices=Object.values(s.net?.devices||{});
   const main=devices.filter(d=>!d.primary&&d.name);
   const info={net:!!s.net,devices:main.length,companions:devices.length-main.length,byId:0,byName:0,netOnly:0,screenOnly:0,
     sameName:0,rejoins:0,misread:0,used:useNet&&!!s.net&&main.length>0,failed:s.net?.stats?.failed||0,decoded:s.net?.stats?.decoded||0};
-  if(!info.used)return {people:screen.filter(p=>!uiText.test(String(p.name||'').trim())).map(p=>({...p,src:'画面'})),info};
+  if(!info.used)return {people:screen.filter(p=>!isControl(p)).map(p=>({...p,src:'画面'})),info};
   const persons=netPersons(main,s),claimed=new Map();
   info.rejoins=persons.reduce((n,o)=>n+o.devices.length-1,0);
   // By device ID, but only when the names fit. The screen reader can attach one person's name to another
@@ -96,7 +94,7 @@ function mergePeople(s,useNet=true){
     if(hits.length===1){claimed.set(p,hits[0]);info.byName++}
     else if(hits.length>1)ambiguous.set(n,{hits,list:[...(ambiguous.get(n)?.list||[]),p]});
   }
-  const ui=screen.filter(p=>!claimed.has(p)&&uiText.test(String(p.name||'').trim()));info.ui=ui.length;
+  const ui=screen.filter(p=>!claimed.has(p)&&isControl(p));info.ui=ui.length;
   const extra=screen.filter(p=>!claimed.has(p)&&!misread.has(p)&&!ui.includes(p)&&!ambiguous.has(squashName(p.name)));
   for(const {hits,list} of ambiguous.values()){
     info.sameName++;
@@ -120,4 +118,4 @@ function mergePeople(s,useNet=true){
   people.sort((a,b)=>a.spans[0].start-b.spans[0].start);
   return {people,info};
 }
-if(typeof module!=='undefined')module.exports={uiText,mergePeople,squashName,sameName,netSpans,unionSpans,netPersons};
+if(typeof module!=='undefined')module.exports={mergePeople,sameName,netSpans,unionSpans,netPersons};

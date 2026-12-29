@@ -2,7 +2,6 @@
 // device ID, display name and join/leave state to the service worker. Raw bytes never leave the page.
 (()=>{
 'use strict';
-const code=()=>location.pathname.match(/[a-z]{3}-[a-z]{4}-[a-z]{3}/i)?.[0]||location.pathname.slice(1)||'Meet';
 let events=[],stats=fresh(),timer=0;
 function fresh(){return {msgs:0,bytes:0,decoded:0,failed:0,syncs:0,syncDevices:0,channels:{},outlines:{}}}
 function bump(map,key){
@@ -12,7 +11,7 @@ function flush(){
   timer=0;
   if(!chrome.runtime?.id)return;
   if(!events.length&&!stats.msgs&&!stats.syncs&&!Object.keys(stats.channels).length)return;
-  const m={type:'net',code:code(),events,stats};
+  const m={type:'net',code:meetingCode(),events,stats};
   events=[];stats=fresh();
   // Throws instead of rejecting once the extension was reloaded (this tab then keeps an old copy).
   try{chrome.runtime.sendMessage(m).catch(()=>{})}catch{}

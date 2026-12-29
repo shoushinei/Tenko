@@ -37,6 +37,7 @@
         "https://meet.google.com/*"
       ],
       "js": [
+        "shared.js",
         "pb.js",
         "net-relay.js"
       ],
@@ -47,6 +48,8 @@
         "https://meet.google.com/*"
       ],
       "js": [
+        "meet-people.js",
+        "meet-chip.js",
         "observe.js"
       ],
       "run_at": "document_idle"

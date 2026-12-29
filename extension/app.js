@@ -252,7 +252,7 @@ function absent(items){
 }
 const reasonOf=x=>x.reason+(x.p?.src==='通信のみ'?'（通信のみで確認）':'');
 // The network record on its own, next to the screen record, to check how the two line up.
-const squash=v=>String(v||'').normalize('NFKC').replace(/\s+/g,'').toLowerCase();
+const squash=squashName;
 function netLink(d){
   const byId=raw.people.find(p=>p.ids.includes('id:'+d.id));
   const names=[d.name,...(d.names||[])];

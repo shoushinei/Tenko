@@ -2,6 +2,7 @@
 // Meeting record files (.tenko-meeting.json): move finished meetings between PCs, like the roster files.
 // Roster members get new internal keys when a roster is imported elsewhere, so manual decisions are
 // carried by roster name + member name (+ position among same-name members), not by key.
+if(typeof mergePeople==='undefined')Object.assign(globalThis,require('./merge.js'));  // unit tests (Node)
 const meetingFileType='Tenko.meetings',meetingMaxBytes=64*1024*1024;
 function badMeeting(){return Error('Tenko の会議記録ファイルではないか、内容が壊れています。')}
 const mStr=(v,max)=>{if(typeof v!=='string')throw badMeeting();return v.slice(0,max)};
@@ -68,8 +69,7 @@ function unpackMeetings(text,groups={}){
     const rosterName=typeof item.roster==='string'?item.roster:'';
     const g=rosterName?Object.values(groups).find(r=>r.name===rosterName):null;
     // Keys as the report shows them: people seen only on the network are 'net:<device>' (merge.js).
-    const merge=typeof mergePeople==='function'?mergePeople:require('./merge.js').mergePeople;
-    const keys=new Set([...meeting.people,...merge(meeting).people].flatMap(p=>[p.key,...(p.keys||[])]));
+    const keys=new Set([...meeting.people,...mergePeople(meeting).people].flatMap(p=>[p.key,...(p.keys||[])]));
     for(const k of ['omitExtra','seenExtra'])if(Array.isArray(item[k]))settings[k]=item[k].filter(v=>keys.has(v));
     let lost=0;
     const choices=Array.isArray(item.choices)?item.choices:[];
