@@ -52,6 +52,6 @@
       "run_at": "document_idle"
     }
   ],
-  "version_name": "1.1.0 ベータ",
+  "version_name": "1.1.0",
   "short_name": "Tenko"
 }

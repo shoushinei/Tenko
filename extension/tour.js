@@ -20,6 +20,8 @@ for(const box of document.querySelectorAll('[data-tour]')){
   });
   video.ontimeupdate=draw;video.onplay=video.onpause=()=>play.textContent=video.paused?'再生':'止める';
   video.onended=()=>{show((at+1)%tourClips.length);if(at||auto)run()};
+  // 「▶ 動画で見る」 beside an explanation: plays that clip.
+  for(const a of document.querySelectorAll('[data-clip]'))a.addEventListener('click',()=>{wanted=true;show(Number(a.dataset.clip));run()});
   play.onclick=()=>{wanted=video.paused;wanted?run():video.pause()};
   foot.append(say,play);screen.append(video,foot);side.append(list,...box.childNodes);box.append(screen,side);
   for(const e of document.querySelectorAll('[data-tour-seconds]'))e.textContent=Math.round(tourClips.reduce((n,c)=>n+c.sec,0));

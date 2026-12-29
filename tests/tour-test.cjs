@@ -44,6 +44,11 @@ const open=async reducedMotion=>{
     const g=await c.newPage();await g.goto(url('使い方.html'));await g.locator('.tour').scrollIntoViewIfNeeded();await g.waitForTimeout(800);
     s=await state(g);assert.equal(s.file,clips[0].file);assert.equal(s.playing,false);
     await g.click('.tourSay button');await wait(g,()=>document.querySelector('.tour video').currentTime>.2);await g.screenshot({path:path.join(out,'tour-guide.png')});
+    // 「▶ 動画で見る」 beside an explanation goes to the videos and plays its own clip.
+    for(const [id,n] of [['check',2],['copy',3],['roster',0]]){
+      await g.click('#'+id+' .toClip');await wait(g,n=>{const v=document.querySelector('.tour video'),r=v.getBoundingClientRect();return document.querySelectorAll('.tourClip')[n].getAttribute('aria-current')==='true'&&!v.paused&&v.currentTime>.1&&r.top>=0&&r.bottom<=innerHeight},n);
+    }
+    await g.click('nav a[href="#movie"]');assert.equal(await g.locator('nav a').first().innerText(),'動画で見る');
     await g.setViewportSize({width:390,height:844});assert((await state(g)).wide<=0);
     assert.deepEqual(c.errs,[]);console.log('PASS roster button, meeting on screen, 使い方');
   }finally{await c.close()}
