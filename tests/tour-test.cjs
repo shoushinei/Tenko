@@ -33,6 +33,10 @@ const open=async reducedMotion=>{
     for(const width of [800,390]){await p.setViewportSize({width,height:900});assert((await state(p)).wide<=0,'no sideways scroll at '+width)}
     await p.setViewportSize({width:1280,height:900});
     console.log('PASS plays in order, captions, stop');
+    // A wide screen: the page stays in the middle, the header lines up with it.
+    const size=p.viewportSize();await p.setViewportSize({width:2560,height:1310});
+    const gap=await p.evaluate(()=>{const r=document.querySelector('.shell').getBoundingClientRect(),b=document.querySelector('.brand').getBoundingClientRect();return {left:r.left,right:document.documentElement.clientWidth-r.right,brand:b.left-r.left}});
+    assert(gap.left>300&&Math.abs(gap.left-gap.right)<2&&gap.brand>=0&&gap.brand<40,JSON.stringify(gap));await p.setViewportSize(size);
     // Straight to the roster; the clip stops behind the dialog.
     await p.click('#startRoster');assert(await p.locator('#editor').evaluate(d=>d.open));assert.equal((await state(p)).playing,false);
     await pasteRoster(p,'青木 真央\n石井 健太');await p.click('#rosterForm button[type=submit]');await wait(p,()=>document.querySelector('#startRoster').textContent==='登録した名簿を見る');
@@ -43,10 +47,12 @@ const open=async reducedMotion=>{
     // 使い方: only after a click.
     const g=await c.newPage();await g.goto(url('使い方.html'));await g.locator('.tour').scrollIntoViewIfNeeded();await g.waitForTimeout(800);
     s=await state(g);assert.equal(s.file,clips[0].file);assert.equal(s.playing,false);
-    await g.click('.tourSay button');await wait(g,()=>document.querySelector('.tour video').currentTime>.2);await g.screenshot({path:path.join(out,'tour-guide.png')});
+    // Before it is played: the clip's result as the picture, its name as the caption, and a large play button.
+    assert.equal(await g.innerText('.tourSay p'),clips[0].name);await g.waitForFunction(()=>document.querySelector('.tour video').currentTime>1);
+    await g.click('.tourBig');await g.waitForSelector('.tourBig',{state:'hidden',timeout:3000});assert((await state(g)).at<1.5,'starts from the beginning');await wait(g,()=>document.querySelector('.tour video').currentTime>.2);await g.screenshot({path:path.join(out,'tour-guide.png')});
     // 「▶ 動画で見る」 beside an explanation goes to the videos and plays its own clip.
     for(const [id,n] of [['check',2],['copy',3],['roster',0]]){
-      await g.click('#'+id+' .toClip');await wait(g,n=>{const v=document.querySelector('.tour video'),r=v.getBoundingClientRect();return document.querySelectorAll('.tourClip')[n].getAttribute('aria-current')==='true'&&!v.paused&&v.currentTime>.1&&r.top>=0&&r.bottom<=innerHeight},n);
+      await g.click('#'+id+' .toClip');await wait(g,n=>{const v=document.querySelector('.tour video'),r=v.getBoundingClientRect();return document.querySelectorAll('.tourClip')[n].getAttribute('aria-current')==='true'&&!v.paused&&v.currentTime>.1&&r.top>=0&&document.querySelector('.tourSay').getBoundingClientRect().bottom<=innerHeight},n);
     }
     await g.click('nav a[href="#movie"]');assert.equal(await g.locator('nav a').first().innerText(),'動画で見る');
     await g.setViewportSize({width:390,height:844});assert((await state(g)).wide<=0);

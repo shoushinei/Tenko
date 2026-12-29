@@ -7,7 +7,7 @@ a:hover{text-decoration-thickness:2px}
 a:focus-visible,summary:focus-visible{outline:3px solid #e09a2b;outline-offset:3px}
 header{position:sticky;top:0;background:white;z-index:2;border-bottom:1px solid var(--line)}
 .bar,.brand,.action,.mode{display:flex;align-items:center}
-.bar,.layout{margin:auto;max-width:1190px;padding:0 36px}
+.bar,.layout{margin:auto;max-width:1320px;padding:0 36px}
 .bar{height:var(--bar);gap:20px}
 .brand{font-size:22px;color:var(--ink);font-weight:750;gap:10px;text-decoration:none;letter-spacing:-.7px}
 .sub{font-size:15px;padding-left:18px;border-left:1px solid var(--line)}
@@ -27,7 +27,7 @@ nav a:hover{background:var(--tint)}
 .version{margin-top:20px;font-weight:400;letter-spacing:0}
 main{min-width:0}
 section{background:#fff;padding:32px 38px;margin-bottom:22px;border:1px solid var(--line);border-radius:18px;overflow-wrap:anywhere}
-section h2{font-size:23px;line-height:1.5;letter-spacing:-.02em}.tourNote{margin-top:12px}#movie .tour{margin-top:16px}#first .steps{margin-top:18px}
+section h2{font-size:23px;line-height:1.5;letter-spacing:-.02em}section>p,section>ul,section>ol{max-width:860px}.tourNote{margin-top:12px}#movie .tour{margin-top:16px}#first .steps{margin-top:18px}
 .toClip{display:inline-block;margin-top:4px;padding:8px 0;font-size:14px;font-weight:700}
 h3{font-size:17px;line-height:1.6}
 p,ol,figure,table,dl,section>.action,.jump{margin-top:15px}

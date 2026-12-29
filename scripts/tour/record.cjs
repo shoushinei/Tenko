@@ -57,13 +57,13 @@ const w=c.serviceWorkers()[0]||await c.waitForEvent('serviceworker');await close
 const home=w.url().replace('worker.js','index.html');
 // 1. The roster, from a file
 page=await c.newPage();await page.goto(home);await page.waitForSelector('#welcome');await page.locator('.tourClip').nth(1).click();await sleep(600);await page.evaluate(async()=>{const v=document.querySelector('.tour video');v.pause();v.currentTime=5;await new Promise(r=>setTimeout(r,700))});
-start('roster',[860,560]);say('「名簿を登録する」を押します');{const [x,y]=await spot(page.locator('#startRoster'));cam(x,y,1.9,0)}await shot(0);hold(700);await press(page.locator('#startRoster'),{before:500});cam(W/2,H/2,1,600);hold(250);
-say('名簿のファイルを画面に入れます。貼り付けもできます');add({op:'file',name:'朝礼メンバー.md',x:W-60,y:H-60});add({op:'move',x:W-60,y:H-60,ms:600});add({op:'grab'});hold(200);
+start('roster',[860,560]);say('「名簿を登録する」を押します');{const [x,y]=await spot(page.locator('#startRoster'));cam(x,y,2.7,0)}await shot(0);hold(700);await press(page.locator('#startRoster'),{before:500});cam(W/2,320,1.25,600);hold(250);
+say('名簿のファイルを画面に入れます。貼り付けもできます');add({op:'file',name:'朝礼メンバー.md',x:W-190,y:590});add({op:'move',x:W-190,y:590,ms:600});add({op:'grab'});hold(200);
 const drop=page.locator('#drop'),[dx,dy]=await spot(drop);
 const drag=k=>page.evaluate(([k,md])=>{const d=new DataTransfer();d.items.add(new File([md],'朝礼メンバー.md',{type:'text/markdown'}));document.querySelector('#drop').dispatchEvent(new DragEvent(k,{dataTransfer:d,bubbles:true,cancelable:true}))},[k,md]);
 add({op:'move',x:dx,y:dy,ms:1000});await drag('dragover');await sleep(100);await shot(120);hold(250);add({op:'drop'});await drag('drop');await sleep(600);await shot();
-say('氏名が入りました。「保存して使用」で完了です');hold(1400);for(let i=1;i<13;i++){await page.evaluate(k=>{const e=document.querySelector('#editor');e.scrollTop=(e.scrollHeight-e.clientHeight)*k},(1-Math.cos(Math.PI*i/12))/2);await shot(0);hold(34)}
-await press(page.locator('#rosterForm button[type=submit]'),{wait:700});hold(1300);
+say('氏名が入りました。「保存して使用」で完了です');hold(1400);for(let i=1;i<13;i++){await page.evaluate(k=>{const e=document.querySelector('#editor');e.scrollTop=(e.scrollHeight-e.clientHeight)*k},(1-Math.cos(Math.PI*i/12))/2);await shot(0);hold(34)}cam(W/2,H-320,1.25,400);
+await press(page.locator('#rosterForm button[type=submit]'),{wait:700});cam(W/2,H/2,1,500);hold(1100);
 // 2. In the call
 const m=await c.newPage();page=m;m.on('console',x=>console.log('meet:',x.text()));await m.goto(url0);await sleep(4500);
 if(process.argv[2]==='roster'){fs.writeFileSync(path.join(D,'timeline.json'),JSON.stringify({W,H,clips}));console.log('ok',errs);return}

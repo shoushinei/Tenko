@@ -1,7 +1,12 @@
-.tour{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:18px;color:#1e1b3a}
-.tourScreen{border:1px solid #dad9e6;border-radius:14px;overflow:hidden;background:#fff}.tourScreen video{display:block;width:100%;aspect-ratio:16/10;background:#f4f3fa}
+/* The clip is as large as the page allows while its caption still fits on the screen. */
+.tour{--clip:max(480px,calc((100vh - 250px)*1.6));display:grid;grid-template-columns:minmax(0,var(--clip)) minmax(280px,1fr);gap:18px;color:#1e1b3a}
+/* 使い方: the clip across the page, the four choices below it */
+.tour:not([data-tour=auto]){--clip:max(480px,calc((100vh - 180px)*1.6));grid-template-columns:minmax(0,1fr)}.tour:not([data-tour=auto]) .tourScreen{width:min(100%,var(--clip));margin-inline:auto}.tour:not([data-tour=auto]) ol{grid-template-columns:repeat(4,minmax(0,1fr))}
+.tourView{position:relative}.tourBig{position:absolute;inset:0;width:100%;border:0;background:rgba(30,27,58,.28);cursor:pointer;display:grid;place-items:center}.tourBig[hidden]{display:none}
+.tourBig::before{content:"▶";display:grid;place-items:center;width:88px;height:88px;padding-left:8px;border-radius:50%;background:#3c3489;color:#fff;font-size:36px;box-shadow:0 4px 18px rgba(30,27,58,.35)}.tourBig:hover::before{background:#2a2463}
+.tourScreen{scroll-margin:80px 0 12px;border:1px solid #dad9e6;border-radius:14px;overflow:hidden;background:#fff}.tourScreen video{display:block;width:100%;aspect-ratio:16/10;background:#f4f3fa}
 .tourSay{display:flex;gap:14px;align-items:center;min-height:72px;padding:10px 14px;border-top:1px solid #dad9e6}.tourSay p{flex:1;min-width:0;margin:0;font-size:17px;font-weight:700;line-height:1.45}
-.tourSay button{flex:none;width:84px;min-height:44px;border:1px solid #c4c2d6;border-radius:8px;background:#fff;color:inherit;font:inherit;font-size:14px;cursor:pointer}
+.tourSay button{flex:none;min-width:84px;padding:0 14px;min-height:44px;border:1px solid #c4c2d6;border-radius:8px;background:#fff;color:inherit;font:inherit;font-size:14px;cursor:pointer}
 .tourSide{display:flex;flex-direction:column;gap:16px;min-width:0}.tour ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}.tour li{margin:0;padding:0;min-width:0}
 .tourClip{position:relative;overflow:hidden;width:100%;min-height:68px;display:flex;gap:12px;align-items:center;padding:10px 12px;border:1px solid #dad9e6;border-radius:12px;background:#fff;color:inherit;font:inherit;text-align:left;white-space:normal;cursor:pointer}
 .tourClip b{display:block;font-size:15px}.tourClip small{font-size:13px;color:#55526f}.tourClip i{position:absolute;left:0;bottom:0;height:4px;width:0;background:#3c3489}
@@ -9,6 +14,7 @@
 .tourClip[aria-current=true]{border-color:#3c3489;background:#eeedf8}.tourClip[aria-current=true] .tourNo{background:#3c3489;color:#fff}
 .tour :focus-visible{outline:3px solid #e09a2b;outline-offset:2px}
 .tourStart{margin-top:auto;padding:14px;border:1px solid #dad9e6;border-radius:12px;background:#fff}.tourStart p{margin:0 0 10px;font-size:14px}.tourStart button{width:100%;min-height:48px}
-@media(max-width:1100px){.tour{grid-template-columns:minmax(0,1fr)}.tour ol{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:540px){.tour ol{grid-template-columns:minmax(0,1fr)}.tourSay p{font-size:15px}}
+.tourScreen:fullscreen{display:flex;flex-direction:column;border:0;border-radius:0}.tourScreen:fullscreen .tourView{flex:1;min-height:0;background:#1d1c26}.tourScreen:fullscreen video{height:100%;aspect-ratio:auto;object-fit:contain;background:none}.tourScreen:fullscreen .tourSay{padding:14px 28px}.tourScreen:fullscreen .tourSay p{font-size:24px}
+@media(max-width:1100px){.tour{grid-template-columns:minmax(0,1fr)}.tour ol,.tour:not([data-tour=auto]) ol{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:540px){.tour ol,.tour:not([data-tour=auto]) ol{grid-template-columns:minmax(0,1fr)}.tourSay{flex-wrap:wrap;gap:8px}.tourSay p{flex:1 0 100%;font-size:15px}.tourSay button{flex:1}.tourBig::before{width:64px;height:64px;font-size:26px}}
 @media print{.tour{display:none}}

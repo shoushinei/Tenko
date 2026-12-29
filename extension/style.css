@@ -15,17 +15,18 @@ button:hover,details.menu summary:hover,select:hover{background:var(--soft)}butt
 .primary,.key.primary{background:var(--main);color:#fff;border-color:var(--main)}.primary:hover,.key.primary:hover{background:var(--deep)}
 .key{border-color:var(--main);color:var(--main)}.plain,.danger{background:none;border-color:transparent;color:var(--main)}.danger{color:var(--bad)}
 a,.helpLink{color:var(--main)}.helpLink{font-weight:700;font-size:13px}
-header{min-height:60px;padding:8px 28px;background:var(--main);color:#fff;gap:4px 12px}
+/* Wide screens: history and list together in the middle, the header lined up with them. */
+header{min-height:60px;padding:8px max(28px,calc((100% - 1720px)/2 + 24px));background:var(--main);color:#fff;gap:4px 12px}
 .brand{font-size:20px;font-weight:700;gap:12px}
 header button,header a{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border:0;border-radius:8px;background:none;color:#fff;font-weight:700;text-decoration:none}
 header button:hover,header a:hover{background:var(--deep)}
-.shell{display:grid;grid-template-columns:264px minmax(0,1fr);min-height:calc(100vh - 60px)}
+.shell{display:grid;max-width:1720px;margin-inline:auto;grid-template-columns:264px minmax(0,1fr);min-height:calc(100vh - 60px)}
 aside{padding:24px 8px 24px 16px;min-width:0}h2{font-size:18px;line-height:1.4}aside h2{font-size:14px;margin-left:8px}
 #find{width:100%;min-height:44px;margin:8px 0 12px}
 button.history{display:block;width:100%;padding:12px;margin-bottom:4px;text-align:left;white-space:normal;overflow-wrap:anywhere;border-color:transparent;background:none}
 button.history:hover{background:#eae9f5}button.history.selected{background:#dedcf0}
 .history b{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:15px}.history small{display:block;font-weight:400;margin-top:2px}.history small.live{color:var(--bad)}
-main{width:100%;min-width:0;max-width:1450px;padding:24px 32px 48px 20px}
+main{width:100%;min-width:0;padding:24px 32px 48px 20px}
 h1{font-size:28px;line-height:1.35;overflow-wrap:anywhere}#meta{color:var(--muted)}
 .head{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 16px}.head .names{flex:1 1 300px;min-width:0}
 #eyebrow{font-size:13px;color:var(--muted)}#eyebrow.live{color:var(--bad);font-weight:700}
@@ -72,7 +73,7 @@ tbody tr:last-child td{border-bottom:0}td small{display:block;font-weight:400}
 #netBox{margin-top:16px;overflow:clip}#netBox summary{min-height:44px;padding:11px 14px;color:var(--main);font-weight:700;cursor:pointer}
 .netHead{padding:0 14px 12px}.netHead p{flex:1 1 300px;font-size:13px;color:var(--muted)}#netFoot{padding:12px 14px;overflow-wrap:anywhere}
 #explain{margin-top:14px}#explain summary{cursor:pointer;width:max-content}#explain p{margin-top:6px}
-#welcome{padding-top:16px;max-width:1180px}#welcome .note{margin-top:16px}#welcome .lead{margin:6px 0 20px;font-size:15px;color:var(--muted)}
+#welcome{padding-top:0}#welcome .note{margin-top:16px}#welcome .lead{margin:4px 0 16px;font-size:15px;color:var(--muted)}
 dialog{color:inherit;padding:24px;width:min(530px,95vw);border:0;border-radius:14px;box-shadow:0 20px 80px #1e1b3a55}dialog::backdrop{background:#1e1b3a8c}
 label{display:block;margin:16px 0;font-size:13px;font-weight:700}label.check{display:flex}
 label input:not([type=checkbox],[type=radio]),label textarea,label select{display:block;width:100%;min-height:44px;margin-top:6px;font-size:14px;font-weight:400}

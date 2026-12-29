@@ -3,7 +3,7 @@
 # Needs Pillow and ffmpeg (with libvpx-vp9) on the PATH.
 import json,os,subprocess,sys
 ROOT=os.path.abspath(os.path.join(os.path.dirname(__file__),'../..'));EXT=os.path.join(ROOT,'extension');os.chdir(os.path.join(ROOT,'tests/out/tour'))
-CLIPS={'roster':('名簿を入れる','ファイルを入れるだけ'),'meet':('Meet に参加する','人数の表示と退出'),'check':('出欠を確認する','番号の順に3つ'),'copy':('コピーして報告する','出席者と欠席者')}
+CLIPS={'roster':('名簿を入れる','ファイルを入れる'),'meet':('Meet に参加する','人数の表示と退出'),'check':('出欠を確認する','番号の順に3つ'),'copy':('コピーして報告する','出席者と欠席者')}
 NAME={k:f'tour-{i}-{k}.webm' for i,k in enumerate(CLIPS,1)}
 if len(sys.argv)<2:
     ids=[c['id'] for c in json.load(open('timeline.json',encoding='utf-8'))['clips']]
@@ -14,7 +14,7 @@ if len(sys.argv)<2:
         f.write('// Written by scripts/tour/render.py. cues: [second, caption]\nconst tourClips=[\n'+',\n'.join('  '+json.dumps(d,ensure_ascii=False) for d in data)+'\n];\n')
     sys.exit()
 from PIL import Image,ImageDraw,ImageFont
-FPS=30;OW,OH=1280,800
+FPS=30;OW,OH=1600,1000
 t=json.load(open('timeline.json',encoding='utf-8'));W,H=t['W'],t['H'];S=2
 c=next(k for k in t['clips'] if k['id']==sys.argv[1])
 K=OW/(W*S)
