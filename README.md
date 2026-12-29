@@ -24,15 +24,31 @@ Google Meet の参加者を端末内に記録し、予定名簿と照合して�
 
 | ファイル | 役割 |
 |---|---|
-| `observe.js` | Meet の画面から参加者を読み取る。会議中の人数表示 |
+| **共通** | |
+| `shared.js` | Meet のページ・裏側・出欠ノートで同じ判断をするための決まり（Meet の操作ボタンの言葉、名前の比べ方など） |
+| **Meet のページの中** | |
+| `observe.js` | 会議の開始・終了に気づき、画面の様子を裏側へ送る |
+| `meet-people.js` | Meet の画面から参加者の名前を読み取る |
+| `meet-chip.js` | Meet の画面の上に出す人数表示（移動・閉じる・記録の終了） |
 | `net-tap.main.js` / `pb.js` / `net-relay.js` | Meet の通信から参加者の通知を読み取り、表示名・端末 ID・入退室だけを取り出す |
-| `worker.js` / `track.js` | 記録の保存、会議の開始・終了の判定 |
+| **裏側（service worker）** | |
+| `worker.js` / `track.js` | 届いた内容ごとの処理と保存、会議の終了の判定／1 件の会議記録への書き足し方 |
+| **記録・名簿の計算（画面なし）** | |
 | `merge.js` | 画面と通信の記録を 1 つの参加者一覧にまとめる |
 | `match.js` | 名簿との照合 |
-| `app.js` / `index.html` | 履歴と照合結果の画面 |
-| `roster.js` / `files.js` / `markdown.js` | 名簿の取り込み（Excel・CSV・テキスト・Markdown の表）・書き出し、CSV・Excel 出力 |
+| `roster.js` / `markdown.js` | 名簿の読み取り（貼り付け・表・ファイル）、今の名簿との差、書き出し |
+| `meetings.js` | 会議記録ファイルの中身の作成と検査 |
+| `files.js` | 文字コード、CSV・Excel の読み書き、ダウンロード |
+| **出欠ノートの画面（`index.html`）** | |
+| `app.js` | 起動、ボタン、記録が変わったときの描き直し |
+| `app-data.js` / `app-ui.js` | 画面が持つデータと保存・元に戻す／表・ボタン・お知らせなどの部品 |
+| `app-report.js` / `app-network.js` | 履歴・カード・注意書き・参加者一覧／通信の記録 |
+| `app-check.js` / `app-decide.js` | 出欠確認の一覧とボタン／判定の保存 |
+| `app-roster.js` | 予定名簿の編集と取り込み |
+| `app-copy.js` / `app-export.js` | 出席者・欠席者のコピー／CSV・Excel・印刷・会議記録ファイル |
 | `tour.js` / `tour-data.js` / `tour-*.webm` | 最初の画面と「使い方」の操作動画（`scripts/tour/` で作成） |
-| `meetings.js` | 会議記録ファイルの書き出し・取り込み |
+
+各ファイルの先頭に、そのファイルの役割を書いています。同じ画面のファイルは 1 つの共通の場所を使うため、`index.html` に書いた順に読み込みます（`app.js` が最後）。
 
 ## Chrome に読み込む
 

@@ -55,7 +55,7 @@ h1{font-size:clamp(23px,2.3vw,30px);line-height:1.5;margin-top:5px;letter-spacin
 #preinstall{margin:0 0 18px}
 .optional{font-size:12px;background:var(--tint);color:var(--accent);border-radius:5px;vertical-align:middle;margin-left:12px;padding:4px 9px}
 .jump{display:inline-block;font-size:14px;font-weight:600}
-.refs,figcaption,figure p{font-size:13px;color:var(--muted)}
+figcaption,figure p{font-size:13px;color:var(--muted)}
 table{width:100%;border-spacing:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:14px;line-height:1.7}
 th,td{padding:13px 15px;text-align:left;vertical-align:top}
 td{color:#37344f}
@@ -66,8 +66,6 @@ thead th:not(:first-child){width:42%}
 td+td,th+th,th+td{border-left:1px solid var(--line)}
 figure{border:1px solid var(--line);border-radius:12px;padding:18px 24px}
 figcaption{font-weight:650;color:var(--ink)}
-.chart{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px 28px;align-items:center;font-size:13px;margin-top:14px}
-.ticks{display:flex;justify-content:space-between;font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted);margin:0 -14px}
 .track{position:relative;height:22px;background:linear-gradient(90deg,#f4f3fa 25%,#e6e4f7 25% 75%,#f4f3fa 75%);border-radius:5px}
 .track i{position:absolute;top:5px;height:12px;border-radius:4px;background:#a9a6bd}
 .track i.self{background:#3c3489}.track i.yes{background:#6a60c0}
@@ -91,7 +89,7 @@ nav{grid-template-columns:1fr 1fr;gap:2px}nav a{padding:5px 7px}
 section{padding:17px}section h2{font-size:19px}.intro{margin:-17px -17px 19px;padding:21px 17px}
 .steps li{gap:9px}.steps li::before{width:23px;height:23px;font-size:13px}
 h3{font-size:16px}table{font-size:12px}th,td{padding:8px 6px}th:first-child{width:20%}
-figure{padding:12px}.chart{font-size:11px;gap:5px 15px}.ticks{font-size:10px;margin:0 -10px}dl{gap:12px}
+figure{padding:12px}dl{gap:12px}
 }
 @media print{
 header,aside,.action,.installed,.local,.inside .installed,.jump{display:none}
@@ -99,7 +97,6 @@ header,aside,.action,.installed,.local,.inside .installed,.jump{display:none}
 .intro{margin:0;padding:0;background:white}.intro p,.intro h1,.eyebrow{color:var(--ink)}
 li,figure,details,tr{break-inside:avoid}h2,h3{break-after:avoid}
 }
-.sample-block code{display:block;white-space:normal;overflow-wrap:anywhere;background:#f1f0f8;border:1px solid var(--line);border-radius:9px;padding:10px 12px;font-size:13px;line-height:1.7}
 /* 0.9.8: user sections first, technical notes last; short lines, tables for "what to do". */
 nav h2~h2{margin-top:14px;border-top:1px solid var(--line);padding-top:14px}
 .quiet{font-size:13px;font-weight:600;color:var(--muted);text-decoration:none;white-space:nowrap}.quiet:hover{color:var(--accent)}

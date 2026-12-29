@@ -1,7 +1,7 @@
-// Rosters from Markdown tables (markdown.js). No browser. All names are made up.
+// Rosters from Markdown tables (markdown.js) and pasted text (roster.js). No browser. All names are made up.
 const assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),vm=require('vm');
 const ctx={crypto:require('crypto').webcrypto};vm.createContext(ctx);
-for(const f of ['match.js','roster.js','markdown.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../extension',f),'utf8'),ctx);
+for(const f of ['files.js','match.js','roster.js','markdown.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../extension',f),'utf8'),ctx);
 const read=t=>JSON.parse(JSON.stringify(ctx.markdownRosters(t))).map(t=>({title:t.title,rows:t.rows.map(({key,...r})=>r)}));
 const names=t=>read(t).map(t=>[t.title,t.rows.map(r=>r.name)]);
 // A page exported from a wiki tool: attributes, highlights, entities, full-width spaces, a second table, images.
@@ -48,4 +48,10 @@ assert.throws(()=>read('# メモ\n- 青木 真央\n'),/見出しがある表/);
 assert.throws(()=>read('| 氏名 |\n|---|\n'),/見出しがある表/);
 assert.throws(()=>read('| 氏名 | 部署 |\n|---|---|\n| | 東京 |'),/見出しがある表/);
 assert.deepEqual(names('| 氏名 |\n|---|\n| &#x110000; &#99999999; &foo; |')[0][1].length,1);
-console.log('PASS Markdown rosters');
+// Pasted text (roster.js) knows the same headings as files, in a list, in CSV and in columns copied from Excel.
+const pasted=t=>ctx.pastedRows(t).map(r=>[r.name,...r.aliases].join('|')).join(',');
+for(const head of ['氏名','名前','お名前','姓名','参加者名'])for(const text of [head+'\n林 結衣\n大野 拓海',head+',よみ\n林 結衣,はやし\n大野 拓海,',head+'\t別名\n林 結衣\t\n大野 拓海\t'])
+  assert.equal(pasted(text),'林 結衣,大野 拓海',text);
+assert.equal(pasted('林 結衣\tYui H.\n大野 拓海\t'),'林 結衣|Yui H.,大野 拓海','two columns without a heading');
+assert.equal(pasted('林, 結衣\n大野 拓海'),'林, 結衣,大野 拓海','a comma alone is not a table');
+console.log('PASS Markdown rosters, pasted names');
