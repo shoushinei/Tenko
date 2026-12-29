@@ -1,8 +1,8 @@
 'use strict';
-// The four short clips of the first screen and of 使い方, with a small player. [data-tour="auto"] plays by itself
-// while it is in view. Clips and captions: tour-data.js, made by scripts/tour (see README).
+// The player of the four short clips on the first screen and in 使い方. [data-tour="auto"] plays by itself while it
+// is in view. The clips are scripts (tour-data.js), carried out in the real notebook (tour-stage.js, tour-demo.js).
 for(const box of document.querySelectorAll('[data-tour]')){
-  const auto=box.dataset.tour==='auto'&&!matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const auto=box.dataset.tour==='auto'&&!window.tourDemo&&!matchMedia('(prefers-reduced-motion:reduce)').matches;
   let at=-1;           // the clip shown
   let cover=false;     // it has not been started: its result with a ▶ over it
   let wanted=auto;     // the reader wants it to run (it stops for dialogs and out of view, and goes on after)
@@ -27,9 +27,8 @@ for(const box of document.querySelectorAll('[data-tour]')){
     b.dataset.sign=k;b.title=name;b.setAttribute('aria-label',name);b.replaceChildren(svg);
   }
   const screen=make('div','tourScreen');screen.setAttribute('role','group');screen.setAttribute('aria-label','操作の動画');
-  const video=make('video');video.muted=true;video.playsInline=true;video.preload='metadata';
   // Lies over the picture. Not a button, so that no page's button colours can cover the clip.
-  const big=make('div','tourBig'),view=make('div','tourView');view.append(video,big);
+  const big=make('div','tourBig'),view=make('div','tourView'),video=tourStage(view);view.append(big);
   const bar=make('input','tourBar');bar.type='range';bar.min=0;bar.step=.05;bar.setAttribute('aria-label','再生位置');
   const play=make('button'),full=make('button');play.type=full.type='button';sign(play,'play');sign(full,'full');
   const time=make('span'),say=make('p'),foot=make('div','tourSay');foot.append(play,time,say,full);
@@ -63,21 +62,20 @@ for(const box of document.querySelectorAll('[data-tour]')){
     if(busy())video.pause();
     if(!video.paused)frame=requestAnimationFrame(tick);
   }
-  video.ontimeupdate=video.onseeked=draw;
+  video.ontimeupdate=draw;
   video.onplay=()=>{sign(play,'pause');tick()};
   video.onpause=()=>{if(!held)sign(play,'play')};
-  // Until it is played, a clip shows its result, not its first picture.
-  video.onloadedmetadata=()=>{if(cover)video.currentTime=tourClips[at].cues.at(-1)[0]+.6};
 
   // ── Playing ──
   function show(i,still){
-    at=i;cover=!!still;video.src=tourClips[i].file;
+    // Until it is played, a clip shows its result, not its first picture.
+    at=i;cover=!!still;video.show(i,cover?tourClips[i].sec:0);
     [...list.children].forEach((li,k)=>li.firstChild.setAttribute('aria-current',k===i));
     draw();
   }
   function run(){
     if(cover){cover=false;video.currentTime=0}
-    video.play().catch(()=>{});
+    video.play();
   }
   // Asked for by the reader: the whole clip and its caption come into view.
   function start(i){

@@ -117,11 +117,8 @@ function report(data,now){
     if(!r?.id)throw Error();
     chip.setHidden(r.hidden);
     // The dashboard counts screen ∪ network, so the chip is fine when either side sees everyone.
-    const n=data.rows.length,net=r.net??0,best=Math.max(n,net),ok=everyoneSeen(data,net);
-    const count=best+(data.expected?'/'+data.expected:'')+'名';
-    const detail='通信 '+(r.net==null?'未受信':net+'名')+' ・ 画面 '+n+'名';
-    chip.status(best?'● 記録中　'+count+'（'+detail+'）'+(ok?'':' ・ 参加者欄を開くと全員を確認できます'):
-      '⚠ 取得 0名 ・ 参加者欄を開いてください（'+detail+'）',ok,(ok?'● ':'⚠ ')+count);
+    const ok=everyoneSeen(data,r.net??0),words=MeetChip.words(data.rows.length,r.net,data.expected,ok);
+    chip.status(words.detail,ok,words.short);
   }).catch(()=>{if(active&&!dead)chip.status('⚠ 保存エラー ・ 履歴を確認',false,'⚠ エラー')}).finally(()=>pending=false);
 }
 

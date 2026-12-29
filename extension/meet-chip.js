@@ -148,3 +148,13 @@ return {
   },
 };
 };
+// How many people are recorded. screen, net: people seen on the screen and in the network messages (net null:
+// none received). expected: Meet's own number, if known. ok: everyone is seen.
+MeetChip.words=(screen,net,expected,ok)=>{
+  const best=Math.max(screen,net??0),count=best+(expected?'/'+expected:'')+'名';
+  const detail='通信 '+(net==null?'未受信':net+'名')+' ・ 画面 '+screen+'名';
+  return {
+    detail:best?'● 記録中　'+count+'（'+detail+'）'+(ok?'':' ・ 参加者欄を開くと全員を確認できます'):'⚠ 取得 0名 ・ 参加者欄を開いてください（'+detail+'）',
+    short:(ok?'● ':'⚠ ')+count,
+  };
+};
