@@ -2,7 +2,7 @@
 .tour{--clip:max(480px,calc((100vh - 246px)*1.6));display:grid;grid-template-columns:minmax(0,var(--clip)) minmax(280px,1fr);gap:18px;color:#1e1b3a}
 /* 使い方: the clip across the page, the four choices below it */
 .tour:not([data-tour=auto]){--clip:max(480px,calc((100vh - 176px)*1.6));grid-template-columns:minmax(0,1fr)}.tour:not([data-tour=auto]) .tourScreen{width:min(100%,var(--clip));margin-inline:auto}.tour:not([data-tour=auto]) ol{grid-template-columns:repeat(4,minmax(0,1fr))}
-.tourView{position:relative}.tourBig{position:absolute;inset:0;width:100%;border:0;background:none;cursor:pointer;display:grid;place-items:center}.tourBig.on{background:rgba(30,27,58,.28)}
+.tourView{position:relative}.tourBig{position:absolute;inset:0;cursor:pointer;display:grid;place-items:center}.tourBig.on{background:rgba(30,27,58,.28)}
 .tourBig.on::before{content:"▶";display:grid;place-items:center;width:88px;height:88px;padding-left:8px;border-radius:50%;background:#3c3489;color:#fff;font-size:36px;box-shadow:0 4px 18px rgba(30,27,58,.35)}.tourBig.on:hover::before{background:#2a2463}
 .tourScreen{scroll-margin:80px 0 12px;border:1px solid #dad9e6;border-radius:14px;overflow:hidden}.tourScreen video{display:block;width:100%;aspect-ratio:16/10;background:#f4f3fa}
 /* Below the picture, not over it: the clips show buttons down to their lower edge. */
@@ -14,7 +14,7 @@
 .tourClip{position:relative;overflow:hidden;width:100%;min-height:68px;display:flex;gap:12px;align-items:center;padding:10px 12px;border:1px solid #dad9e6;border-radius:12px;background:#fff;color:inherit;font:inherit;text-align:left;white-space:normal;cursor:pointer}
 .tourClip b{display:block;font-size:15px}.tourClip small{font-size:13px;color:#55526f}.tourClip i{position:absolute;left:0;bottom:0;height:4px;width:0;background:#3c3489}
 .tourNo{flex:none;width:28px;height:28px;border-radius:50%;background:#e6e4f7;color:#3c3489;font-weight:700;display:grid;place-items:center}
-.tourClip[aria-current=true]{border-color:#3c3489;background:#eeedf8}.tourClip[aria-current=true] .tourNo{background:#3c3489;color:#fff}
+.tourClip:hover{border-color:#3c3489}.tourClip[aria-current=true]{border-color:#3c3489;background:#eeedf8}.tourClip[aria-current=true] .tourNo{background:#3c3489;color:#fff}
 .tour :focus-visible{outline:3px solid #e09a2b;outline-offset:2px}
 .tourStart{margin-top:auto;padding:14px;border:1px solid #dad9e6;border-radius:12px;background:#fff}.tourStart p{margin:0 0 10px;font-size:14px}.tourStart button{width:100%;min-height:48px}
 .tourScreen:fullscreen{display:flex;flex-direction:column;border:0;border-radius:0}.tourScreen:fullscreen .tourView{flex:1;min-height:0;background:#1d1c26}.tourScreen:fullscreen video{height:100%;aspect-ratio:auto;object-fit:contain;background:none}.tourScreen:fullscreen .tourBar{padding:0 24px}.tourScreen:fullscreen .tourSay{padding:0 18px 10px}.tour .tourScreen:fullscreen .tourSay p{font-size:24px}

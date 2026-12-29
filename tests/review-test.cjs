@@ -103,6 +103,12 @@ async function download(a,click){
       const over=await a.$$eval('#stats .stat',cards=>cards.filter(c=>c.scrollWidth>c.clientWidth+1).map(c=>c.innerText.replace(/\s+/g,' ')));
       assert.deepEqual(over,[],'card text overflows at '+width+'px');
     }
+    // An opened menu stays inside a narrow window.
+    for(const [width,id] of [[390,'#outMenu'],[1024,'#historyTools'],[1300,'#outMenu']]){
+      await a.setViewportSize({width,height:800});await a.click(id+' summary');
+      await a.waitForFunction(id=>{const r=document.querySelector(id+' .menuList').getBoundingClientRect();return r.width>100&&r.left>=0&&r.right<=innerWidth},id,{timeout:3000});await a.click(id+' summary');
+    }
+    await a.setViewportSize({width:390,height:800});
     await a.screenshot({path:path.join(out,'cards-narrow.png')});await a.setViewportSize({width:1300,height:900});
     console.log('PASS cards fit narrow windows');
     console.log('PASS 未照合 checked, nothing left to do');

@@ -16,6 +16,11 @@ const open=async reducedMotion=>{
   c.setDefaultTimeout(8000);c.errs=[];c.on('page',p=>p.on('pageerror',e=>c.errs.push(e.message)));
   const w=c.serviceWorkers()[0]||await c.waitForEvent('serviceworker');await closeGuide(c);return {c,w,url:f=>w.url().replace('worker.js',f)};
 };
+const clear=async p=>{
+  await p.evaluate(()=>{document.querySelector('.tour video').pause();document.querySelector('.tourScreen').scrollIntoView({block:'nearest'})});await p.mouse.move(1,1);await p.waitForTimeout(250);
+  const b=await p.locator('.tour video').boundingBox(),clip={x:b.x+10,y:b.y+10,width:b.width-20,height:b.height-20},before=await p.screenshot({clip});
+  await p.mouse.move(b.x+b.width/2,b.y+b.height/2);await p.waitForTimeout(250);assert(before.equals(await p.screenshot({clip})),'the picture must not change under the pointer');
+};
 (async()=>{
   const {c,w,url}=await open('no-preference');
   try{
@@ -38,6 +43,12 @@ const open=async reducedMotion=>{
     const size=p.viewportSize();await p.setViewportSize({width:2560,height:1310});
     const gap=await p.evaluate(()=>{const r=document.querySelector('.shell').getBoundingClientRect(),b=document.querySelector('.brand').getBoundingClientRect();return {left:r.left,right:document.documentElement.clientWidth-r.right,brand:b.left-r.left}});
     assert(gap.left>300&&Math.abs(gap.left-gap.right)<2&&gap.brand>=0&&gap.brand<40,JSON.stringify(gap));await p.setViewportSize(size);
+    // The pointer over the picture leaves the picture as it is.
+    await clear(p);
+    // A dialog stops the clip behind it, closing it lets the clip go on. Playing and stopping often keeps one drawing loop.
+    await p.click('.tourSay button');await wait(p,()=>!document.querySelector('.tour video').paused);await p.click('#prefs');await wait(p,()=>document.querySelector('.tour video').paused);
+    await p.keyboard.press('Escape');await wait(p,()=>!document.querySelector('.tour video').paused);
+    const drawn=await p.evaluate(async()=>{const v=document.querySelector('.tour video'),o=requestAnimationFrame;let n=0;for(let i=0;i<8;i++){v.pause();await v.play()}window.requestAnimationFrame=f=>{n++;return o(f)};await new Promise(r=>setTimeout(r,1000));window.requestAnimationFrame=o;return n});assert(drawn<130,'one drawing loop: '+drawn);
     // Straight to the roster; the clip stops behind the dialog.
     await p.click('#startRoster');assert(await p.locator('#editor').evaluate(d=>d.open));assert.equal((await state(p)).playing,false);
     await pasteRoster(p,'青木 真央\n石井 健太');await p.click('#rosterForm button[type=submit]');await wait(p,()=>document.querySelector('#startRoster').textContent==='登録した名簿を見る');
@@ -53,6 +64,7 @@ const open=async reducedMotion=>{
     assert.equal(await g.innerText('.tourSay p'),clips[0].name);await g.waitForFunction(()=>document.querySelector('.tour video').currentTime>1);
     assert(await g.locator('.tourBig.on').count());await g.click('.tourBig');await wait(g,()=>!document.querySelector('.tourBig.on'));assert((await state(g)).at<1.5,'starts from the beginning');await wait(g,()=>document.querySelector('.tour video').currentTime>.2);await g.screenshot({path:path.join(out,'tour-guide.png')});
     // The bar: dragging shows that moment and its caption and plays on; while stopped it stays there, also with the arrow keys.
+    await clear(g);await g.click('.tourSay button');await wait(g,()=>!document.querySelector('.tour video').paused);
     const r=await g.locator('.tourBar').boundingBox(),last=clips[0].cues.at(-1);
     await g.mouse.move(r.x+20,r.y+r.height/2);await g.mouse.down();await g.mouse.move(r.x+r.width*.7,r.y+r.height/2,{steps:6});s=await state(g);
     assert.equal(s.playing,false,'waits while the bar is held');assert(Math.abs(s.at-clips[0].sec*.7)<.6,'follows the bar: '+s.at);assert.equal(s.say,last[1]);
@@ -67,6 +79,9 @@ const open=async reducedMotion=>{
     await g.click('nav a[href="#movie"]');assert.equal(await g.locator('nav a').first().innerText(),'動画で見る');
     await g.setViewportSize({width:390,height:844});assert((await state(g)).wide<=0);
     assert.deepEqual(c.errs,[]);console.log('PASS roster button, meeting on screen, 使い方');
+    // A double click on a clip that has not started: full screen, and playing.
+    const d=await c.newPage();await d.goto(url('使い方.html'));await d.locator('.tour').scrollIntoViewIfNeeded();await d.waitForSelector('.tourBig.on');await d.dblclick('.tourBig');
+    await wait(d,()=>document.fullscreenElement&&!document.querySelector('.tour video').paused&&document.querySelector('.tour video').currentTime>.3);
   }finally{await c.close()}
   const r=await open('reduce');
   try{

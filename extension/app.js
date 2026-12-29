@@ -837,3 +837,9 @@ document.addEventListener('DOMContentLoaded',async()=>{
   select(location.hash.slice(1));
   if(panel==='roster')editor(false);
 });
+// A menu opened near the edge of a narrow window moves back inside it.
+document.addEventListener('toggle',e=>{
+  const list=e.target.open&&e.target.matches('details.menu')&&e.target.querySelector('.menuList');if(!list)return;
+  list.style.translate='';const r=list.getBoundingClientRect(),over=r.right-document.documentElement.clientWidth+8;
+  if(r.left<8)list.style.translate=8-r.left+'px';else if(over>0)list.style.translate=-over+'px';
+},true);
