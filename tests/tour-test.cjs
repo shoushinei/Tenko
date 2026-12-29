@@ -49,7 +49,15 @@ const open=async reducedMotion=>{
     s=await state(g);assert.equal(s.file,clips[0].file);assert.equal(s.playing,false);
     // Before it is played: the clip's result as the picture, its name as the caption, and a large play button.
     assert.equal(await g.innerText('.tourSay p'),clips[0].name);await g.waitForFunction(()=>document.querySelector('.tour video').currentTime>1);
-    await g.click('.tourBig');await g.waitForSelector('.tourBig',{state:'hidden',timeout:3000});assert((await state(g)).at<1.5,'starts from the beginning');await wait(g,()=>document.querySelector('.tour video').currentTime>.2);await g.screenshot({path:path.join(out,'tour-guide.png')});
+    assert(await g.locator('.tourBig.on').count());await g.click('.tourBig');await wait(g,()=>!document.querySelector('.tourBig.on'));assert((await state(g)).at<1.5,'starts from the beginning');await wait(g,()=>document.querySelector('.tour video').currentTime>.2);await g.screenshot({path:path.join(out,'tour-guide.png')});
+    // The bar: dragging shows that moment and its caption and plays on; while stopped it stays there, also with the arrow keys.
+    const r=await g.locator('.tourBar input').boundingBox(),last=clips[0].cues.at(-1);
+    await g.mouse.move(r.x+20,r.y+r.height/2);await g.mouse.down();await g.mouse.move(r.x+r.width*.7,r.y+r.height/2,{steps:6});s=await state(g);
+    assert.equal(s.playing,false,'waits while the bar is held');assert(Math.abs(s.at-clips[0].sec*.7)<.6,'follows the bar: '+s.at);assert.equal(s.say,last[1]);
+    await g.mouse.up();await wait(g,t=>{const v=document.querySelector('.tour video');return !v.paused&&v.currentTime>t+.2},s.at);
+    await g.click('.tourBig');assert.equal((await state(g)).playing,false,'a click on the picture stops it');assert.equal(await g.locator('.tourBig.on').count(),0,'the picture stays clear');
+    await g.mouse.click(r.x+r.width*.3,r.y+r.height/2);await g.waitForTimeout(300);s=await state(g);assert(!s.playing&&Math.abs(s.at-clips[0].sec*.3)<.6,'stopped: '+s.at);
+    await g.keyboard.press('ArrowRight');await g.waitForTimeout(200);assert(Math.abs((await state(g)).at-s.at-1)<.1);assert.match(await g.innerText('.tourBar span'),/^0:0[34] \/ 0:11$/);
     // 「▶ 動画で見る」 beside an explanation goes to the videos and plays its own clip.
     for(const [id,n] of [['check',2],['copy',3],['roster',0]]){
       await g.click('#'+id+' .toClip');await wait(g,n=>{const v=document.querySelector('.tour video'),r=v.getBoundingClientRect();return document.querySelectorAll('.tourClip')[n].getAttribute('aria-current')==='true'&&!v.paused&&v.currentTime>.1&&r.top>=0&&document.querySelector('.tourSay').getBoundingClientRect().bottom<=innerHeight},n);
